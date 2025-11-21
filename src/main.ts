@@ -353,7 +353,6 @@ function drawAOIs(aoiList: AOI[]) {
     ctx.rect(aoi.x, aoi.y, aoi.width, aoi.height);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = "rgba(0,0,0,0.9)";
     ctx.fillText(aoi.id, aoi.x + 5, aoi.y + 5);
   }
 }
