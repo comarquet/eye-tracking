@@ -12,10 +12,18 @@ type Fixation = {
   y: number;
   startTime: number;
   endTime: number;
-  index: number;  // ordre chronologique
+  index: number; 
 };
 
-// ---- Chargement CSV (x, y, temps) ----
+type AOI = {
+  id: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+};
+
+// Chargement CSV (x, y, temps)
 
 async function loadCSVFromServer(url: string): Promise<GazePoint[]> {
   const text = await fetch(url).then(r => {
@@ -83,10 +91,8 @@ function setupCanvas(imgId: string, canvasId: string): HTMLCanvasElement {
   return canvas;
 }
 
-/**
- * Calcule une carte de densité (grille width x height) à partir des points.
- * On ajoute une gaussienne de rayon "radius" autour de chaque point.
- */
+// Calcule une carte de densité (grille width x height) à partir des points
+
 function computeDensityMap(
   points: GazePoint[],
   width: number,
@@ -152,9 +158,8 @@ function colormapJet(t: number): { r: number; g: number; b: number } {
   return { r, g, b };
 }
 
-/**
- * Transforme une carte de densité en ImageData colorisée (Jet).
- */
+// Transforme une carte de densité en ImageData colorisée (Jet)
+
 function createHeatmapImageData(
   density: Float32Array,
   width: number,
@@ -218,7 +223,7 @@ function renderHeatmap(points: GazePoint[]): void {
   ctx.putImageData(heatmapData, 0, 0);
 }
 
-// ---- Détection de fixations ----
+// Détection de fixations
 
 function computeFixations(
   points: GazePoint[],
@@ -282,7 +287,7 @@ function computeFixations(
   return fixations;
 }
 
-// ---- Dessin des fixations + trajectoire ----
+// Dessin des fixations + trajectoire
 
 function drawFixations(fixations: Fixation[]): void {
   const canvas = setupCanvas("stimulus-fix", "fixations");
@@ -302,9 +307,9 @@ function drawFixations(fixations: Fixation[]): void {
     const f = fixations[i];
 
     // Rayon proportionnel à la durée de la fixation
-    const duration = f.endTime - f.startTime; // ms
+    const duration = f.endTime - f.startTime;
     const baseRadius = 10;
-    const radius = baseRadius + duration / 50; // ajustable
+    const radius = baseRadius + duration / 50;
 
     // Trait depuis la fixation précédente
     if (i > 0) {
@@ -330,6 +335,52 @@ function drawFixations(fixations: Fixation[]): void {
   }
 }
 
+// Affichage des AOIs (zones d'intérêt)
+
+function drawAOIs(aoiList: AOI[]) {
+  const canvas = setupCanvas("stimulus-aoi", "aoi");
+  const ctx = canvas.getContext("2d")!;
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = "rgba(0, 200, 255, 0.9)";
+  ctx.fillStyle = "rgba(0, 200, 255, 0.15)";
+  ctx.font = "16px sans-serif";
+  ctx.textBaseline = "top";
+
+  for (const aoi of aoiList) {
+    ctx.beginPath();
+    ctx.rect(aoi.x, aoi.y, aoi.width, aoi.height);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "rgba(0,0,0,0.9)";
+    ctx.fillText(aoi.id, aoi.x + 5, aoi.y + 5);
+  }
+}
+
+function computeAOITimes(fixations: Fixation[], aoiList: AOI[]) {
+  const results: Record<string, number> = {};
+
+  for (const aoi of aoiList) results[aoi.id] = 0;
+
+  for (const f of fixations) {
+    for (const aoi of aoiList) {
+      const inside =
+        f.x >= aoi.x &&
+        f.x <= aoi.x + aoi.width &&
+        f.y >= aoi.y &&
+        f.y <= aoi.y + aoi.height;
+
+      if (inside) {
+        const duration = f.endTime - f.startTime;
+        results[aoi.id] += duration;
+      }
+    }
+  }
+
+  return results;
+}
+
 async function main() {
   try {
     await Promise.all([
@@ -350,6 +401,16 @@ async function main() {
     console.log("Fixations détectées :", fixations);
 
     drawFixations(fixations);
+
+    const AOIS: AOI[] = [
+      { id: "zone-1", x: 100, y: 150, width: 200, height: 150 },
+      { id: "zone-2", x: 450, y: 100, width: 250, height: 200 },
+    ];
+
+    drawAOIs(AOIS);
+
+    const aoiTimes = computeAOITimes(fixations, AOIS);
+    console.log("Temps par AOI :", aoiTimes);
   } catch (err) {
     console.error(err);
   }
