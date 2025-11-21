@@ -3,23 +3,35 @@
 
 <head>
   <meta charset="UTF-8" />
-  <title>Test CSV + Heatmap</title>
+  <title>Heatmap + séquence de fixations</title>
   <style>
-    #viewer {
+    .viewer {
       position: relative;
       display: inline-block;
+      margin-bottom: 20px;
+    }
+  
+    .viewer canvas {
+      position: absolute;
+      left: 0;
+      top: 0;
+      pointer-events: none;
     }
   </style>
 </head>
 
 <body>
 
-  <div id="viewer">
-    <img id="stimulus" src="image.jpg" alt="stimulus" width="900"/>
+  <div class="viewer" id="viewer-fix">
+    <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
+    <canvas id="fixations"></canvas>
+  </div>
+  
+  <div class="viewer" id="viewer-heat">
+    <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
     <canvas id="heatmap"></canvas>
   </div>
 
-  <!-- IMPORTANT : module + chemin vers le JS compilé -->
   <script type="module" src="./dist/main.js"></script>
 </body>
 

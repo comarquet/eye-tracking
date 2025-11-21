@@ -3,8 +3,19 @@ console.log("main.ts exécuté");
 type GazePoint = {
   x: number;
   y: number;
+  t: number; 
   weight?: number;
 };
+
+type Fixation = {
+  x: number;
+  y: number;
+  startTime: number;
+  endTime: number;
+  index: number;  // ordre chronologique
+};
+
+// ---- Chargement CSV (x, y, temps) ----
 
 async function loadCSVFromServer(url: string): Promise<GazePoint[]> {
   const text = await fetch(url).then(r => {
@@ -13,24 +24,26 @@ async function loadCSVFromServer(url: string): Promise<GazePoint[]> {
   });
 
   const lines = text.trim().split(/\r?\n/);
-  const header = lines[0].split(",");
+  const header = lines[0].split(";");
 
   const colX = header.indexOf("predX_px");
   const colY = header.indexOf("predY_px");
+  const colT = header.indexOf("t_ms");
 
-  if (colX === -1 || colY === -1) {
-    throw new Error("Colonnes predX_px ou predY_px absentes dans le CSV");
+  if (colX === -1 || colY === -1 || colT === -1) {
+    throw new Error("Colonnes predX_px, predY_px ou timestamp_ms absentes dans le CSV");
   }
 
   const points: GazePoint[] = [];
 
   for (let i = 1; i < lines.length; i++) {
-    const row = lines[i].split(",");
+    const row = lines[i].split(";");
     const x = parseFloat(row[colX]);
     const y = parseFloat(row[colY]);
+    const t = parseFloat(row[colT]);
 
-    if (!isNaN(x) && !isNaN(y)) {
-      points.push({ x, y });
+    if (!isNaN(x) && !isNaN(y) && !isNaN(t)) {
+      points.push({ x, y, t });
     }
   }
 
@@ -57,23 +70,16 @@ function waitForImage(imgId: string): Promise<void> {
   });
 }
 
-
-function setupCanvas(): HTMLCanvasElement {
-  const img = document.getElementById("stimulus") as HTMLImageElement | null;
-  const canvas = document.getElementById("heatmap") as HTMLCanvasElement | null;
+function setupCanvas(imgId: string, canvasId: string): HTMLCanvasElement {
+  const img = document.getElementById(imgId) as HTMLImageElement | null;
+  const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
 
   if (!img || !canvas) {
-    throw new Error("Impossible de trouver l'image ou le canvas dans le DOM");
+    throw new Error(`Impossible de trouver ${imgId} ou ${canvasId} dans le DOM`);
   }
 
   canvas.width = img.width;
   canvas.height = img.height;
-
-  canvas.style.position = "absolute";
-  canvas.style.left = "0";
-  canvas.style.top = "0";
-  canvas.style.pointerEvents = "none";
-
   return canvas;
 }
 
@@ -89,7 +95,7 @@ function computeDensityMap(
   sigma?: number
 ): Float32Array {
   const density = new Float32Array(width * height);
-  const s = sigma ?? radius / 2; // largeur de la gaussienne
+  const s = sigma ?? radius / 2;
   const twoSigma2 = 2 * s * s;
 
 
@@ -121,6 +127,31 @@ function computeDensityMap(
   return density;
 }
 
+function colormapJet(t: number): { r: number; g: number; b: number } {
+  t = Math.max(0, Math.min(1, t));
+  let r = 0, g = 0, b = 0;
+
+  if (t < 0.25) {
+    const tt = t / 0.25;
+    g = Math.round(255 * tt);
+    b = 255;
+  } else if (t < 0.5) {
+    const tt = (t - 0.25) / 0.25;
+    g = 255;
+    b = Math.round(255 * (1 - tt));
+  } else if (t < 0.75) {
+    const tt = (t - 0.5) / 0.25;
+    r = Math.round(255 * tt);
+    g = 255;
+  } else {
+    const tt = (t - 0.75) / 0.25;
+    r = 255;
+    g = Math.round(255 * (1 - tt));
+  }
+
+  return { r, g, b };
+}
+
 /**
  * Transforme une carte de densité en ImageData colorisée (Jet).
  */
@@ -137,10 +168,7 @@ function createHeatmapImageData(
   for (let i = 0; i < density.length; i++) {
     if (density[i] > maxVal) maxVal = density[i];
   }
-  if (maxVal === 0) {
-    // Pas de points -> heatmap vide
-    return imageData;
-  }
+  if (maxVal === 0) return imageData;
 
   for (let i = 0; i < density.length; i++) {
     const v = density[i];
@@ -148,14 +176,11 @@ function createHeatmapImageData(
     const offset = i * 4;
 
     if (v <= 0) {
-      data[offset] = 0;
-      data[offset + 1] = 0;
-      data[offset + 2] = 0;
       data[offset + 3] = 0;
       continue;
     }
 
-    const gamma = 0.3; // < 1 = augmente les valeurs faibles
+    const gamma = 0.3;
     const norm = Math.pow(v / maxVal, gamma);
 
     const { r, g, b } = colormapJet(norm);
@@ -174,62 +199,18 @@ function createHeatmapImageData(
   return imageData;
 }
 
-/**
- * Simple colormap bleu -> cyan -> vert -> jaune -> rouge.
- */
-function colormapJet(t: number): { r: number; g: number; b: number } {
-  t = Math.max(0, Math.min(1, t));
-
-  let r = 0;
-  let g = 0;
-  let b = 0;
-
-  if (t < 0.25) { // Bleu -> Cyan
-    const tt = t / 0.25;
-    r = 0;
-    g = Math.round(255 * tt);
-    b = 255;
-  } else if (t < 0.5) { // Cyan -> Vert
-    const tt = (t - 0.25) / 0.25;
-    r = 0;
-    g = 255;
-    b = Math.round(255 * (1 - tt));
-  } else if (t < 0.75) { // Vert -> Jaune
-    const tt = (t - 0.5) / 0.25;
-    r = Math.round(255 * tt);
-    g = 255;
-    b = 0;
-  } else { // Jaune -> Rouge
-    const tt = (t - 0.75) / 0.25;
-    r = 255;
-    g = Math.round(255 * (1 - tt));
-    b = 0;
-  }
-
-  // const alpha = Math.round(255 * 0.8);
-  // return { r, g, b, a: alpha };
-  return { r, g, b };
-}
-
-/**
- * Fonction qui orchestre le rendu de la heatmap.
- */
 function renderHeatmap(points: GazePoint[]): void {
-  const canvas = setupCanvas();
+  const canvas = setupCanvas("stimulus-heat", "heatmap");
   const ctx = canvas.getContext("2d");
   if (!ctx) {
-    console.error("Impossible d'obtenir le contexte 2D du canvas");
+    console.error("Impossible d'obtenir le contexte 2D du canvas heatmap");
     return;
   }
 
   const { width, height } = canvas;
-
-  // 1) (optionnel) dessiner l'image de fond ici si ce n'est pas déjà fait
-  // const img = document.getElementById("background") as HTMLImageElement;
-  // ctx.drawImage(img, 0, 0, width, height);
-
-  const radius = 30; // rayon en pixels autour de chaque point (à ajuster)
+  const radius = 30;
   const sigma = 7;
+
   const density = computeDensityMap(points, width, height, radius, sigma);
 
   const heatmapData = createHeatmapImageData(density, width, height);
@@ -237,16 +218,138 @@ function renderHeatmap(points: GazePoint[]): void {
   ctx.putImageData(heatmapData, 0, 0);
 }
 
+// ---- Détection de fixations ----
 
+function computeFixations(
+  points: GazePoint[],
+  spatialRadiusPx: number,
+  minDurationMs: number
+): Fixation[] {
+  if (points.length === 0) return [];
+
+  const sorted = [...points].sort((a, b) => a.t - b.t);
+
+  const fixations: Fixation[] = [];
+  let cluster: GazePoint[] = [];
+  let sumX = 0;
+  let sumY = 0;
+  let index = 1;
+
+  const flushCluster = () => {
+    if (cluster.length === 0) return;
+    const startTime = cluster[0].t;
+    const endTime = cluster[cluster.length - 1].t;
+    const duration = endTime - startTime;
+
+    if (duration >= minDurationMs) {
+      const cx = sumX / cluster.length;
+      const cy = sumY / cluster.length;
+      fixations.push({ x: cx, y: cy, startTime, endTime, index: index++ });
+    }
+
+    cluster = [];
+    sumX = 0;
+    sumY = 0;
+  };
+
+  for (const p of sorted) {
+    if (cluster.length === 0) {
+      cluster.push(p);
+      sumX = p.x;
+      sumY = p.y;
+      continue;
+    }
+
+    const centerX = sumX / cluster.length;
+    const centerY = sumY / cluster.length;
+    const dx = p.x - centerX;
+    const dy = p.y - centerY;
+    const dist = Math.sqrt(dx * dx + dy * dy);
+
+    if (dist <= spatialRadiusPx) {
+      cluster.push(p);
+      sumX += p.x;
+      sumY += p.y;
+    } else {
+      flushCluster();
+      cluster.push(p);
+      sumX = p.x;
+      sumY = p.y;
+    }
+  }
+
+  flushCluster();
+  return fixations;
+}
+
+// ---- Dessin des fixations + trajectoire ----
+
+function drawFixations(fixations: Fixation[]): void {
+  const canvas = setupCanvas("stimulus-fix", "fixations");
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    console.error("Impossible d'obtenir le contexte 2D du canvas fixations");
+    return;
+  }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.lineWidth = 2;
+  ctx.font = "16px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+
+  for (let i = 0; i < fixations.length; i++) {
+    const f = fixations[i];
+
+    // Rayon proportionnel à la durée de la fixation
+    const duration = f.endTime - f.startTime; // ms
+    const baseRadius = 10;
+    const radius = baseRadius + duration / 50; // ajustable
+
+    // Trait depuis la fixation précédente
+    if (i > 0) {
+      const prev = fixations[i - 1];
+      ctx.beginPath();
+      ctx.moveTo(prev.x, prev.y);
+      ctx.lineTo(f.x, f.y);
+      ctx.strokeStyle = "rgba(255, 200, 0, 0.9)";
+      ctx.stroke();
+    }
+
+    // Cercle de fixation
+    ctx.beginPath();
+    ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(255, 165, 0, 0.7)";
+    ctx.fill();
+    ctx.strokeStyle = "rgba(255, 140, 0, 1)";
+    ctx.stroke();
+
+    // Numéro de la fixation
+    ctx.fillStyle = "#000";
+    ctx.fillText(String(f.index), f.x, f.y);
+  }
+}
 
 async function main() {
   try {
-    await waitForImage("stimulus");
+    await Promise.all([
+      waitForImage("stimulus-heat"),
+      waitForImage("stimulus-fix"),
+    ]);
 
     const points = await loadCSVFromServer("./data/gaze.csv");
     console.log("CSV chargé automatiquement :", points);
 
+    // Heatmap sur l'image du bas
     renderHeatmap(points);
+
+    // Séquence de fixations sur l'image du haut
+    const spatialRadiusPx = 40;   // points à <= 40 px du centre
+    const minDurationMs = 80;     // durée mini pour être une fixation
+    const fixations = computeFixations(points, spatialRadiusPx, minDurationMs);
+    console.log("Fixations détectées :", fixations);
+
+    drawFixations(fixations);
   } catch (err) {
     console.error(err);
   }
