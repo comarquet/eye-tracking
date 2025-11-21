@@ -15,13 +15,50 @@ type Fixation = {
   index: number; 
 };
 
-type AOI = {
-  id: string;
+type Point = {
   x: number;
   y: number;
-  width: number;
-  height: number;
 };
+
+type PolygonAOI = {
+  id: string;
+  vertices: Point[];
+};
+
+const POLYGON_AOIS: PolygonAOI[] = [
+  {
+    id: "AOI-parasol",
+    vertices: [
+      { x: 89, y: 446 },
+      { x: 108, y: 449 },
+      { x: 110, y: 429 },
+      { x: 140, y: 408 },
+      { x: 112, y: 401 },
+      { x: 113, y: 330 },
+      { x: 332, y: 312 },
+      { x: 110, y: 188 },
+      { x: 2, y: 220 },
+      { x: 2, y: 309 },
+      { x: 91, y: 315 },
+      { x: 87, y: 406 },
+      { x: 58, y: 411 },
+      { x: 89, y: 427 },
+      { x: 89, y: 446 }
+    ]
+  },
+  {
+    id: "AOI-island",
+    vertices: [
+      { x: 333, y: 332 },
+      { x: 632, y: 334 },
+      { x: 616, y: 319 },
+      { x: 584, y: 332 },
+      { x: 580, y: 299 },
+      { x: 326, y: 297 }
+    ]
+  }
+];
+
 
 // Chargement CSV (x, y, temps)
 
@@ -337,41 +374,74 @@ function drawFixations(fixations: Fixation[]): void {
 
 // Affichage des AOIs (zones d'intérêt)
 
-function drawAOIs(aoiList: AOI[]) {
+function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
   const canvas = setupCanvas("stimulus-aoi", "aoi");
-  const ctx = canvas.getContext("2d")!;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    console.error("Impossible d'obtenir le contexte 2D pour les AOI");
+    return;
+  }
 
   ctx.clearRect(0, 0, canvas.width, canvas.height);
-  ctx.lineWidth = 3;
-  ctx.strokeStyle = "rgba(0, 200, 255, 0.9)";
-  ctx.fillStyle = "rgba(0, 200, 255, 0.15)";
+  ctx.lineWidth = 2;
   ctx.font = "16px sans-serif";
   ctx.textBaseline = "top";
 
   for (const aoi of aoiList) {
+    const vertices = aoi.vertices;
+    if (vertices.length < 3) continue; // pas un polygone
+
+    // Remplissage semi-transparent
     ctx.beginPath();
-    ctx.rect(aoi.x, aoi.y, aoi.width, aoi.height);
+    ctx.moveTo(vertices[0].x, vertices[0].y);
+    for (let i = 1; i < vertices.length; i++) {
+      ctx.lineTo(vertices[i].x, vertices[i].y);
+    }
+    ctx.closePath();
+
+    ctx.fillStyle = "rgba(153, 255, 153, 0.30)";
     ctx.fill();
+
+    ctx.strokeStyle = "rgba(204, 102, 0, 0.9)";
     ctx.stroke();
-    ctx.fillText(aoi.id, aoi.x + 5, aoi.y + 5);
   }
 }
 
-function computeAOITimes(fixations: Fixation[], aoiList: AOI[]) {
+function pointInPolygon(point: Point, vertices: Point[]): boolean {
+  let inside = false;
+
+  // Algo du rayon horizontal
+  for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+    const xi = vertices[i].x, yi = vertices[i].y;
+    const xj = vertices[j].x, yj = vertices[j].y;
+
+    const intersect =
+      (yi > point.y) !== (yj > point.y) &&
+      point.x <
+      ((xj - xi) * (point.y - yi)) / (yj - yi + 0.0000001) + xi; // petite epsilon pour éviter /0
+
+    if (intersect) inside = !inside;
+  }
+
+  return inside;
+}
+
+function computePolygonAOITimes(
+  fixations: Fixation[],
+  aoiList: PolygonAOI[]
+): Record<string, number> {
   const results: Record<string, number> = {};
 
-  for (const aoi of aoiList) results[aoi.id] = 0;
+  for (const aoi of aoiList) {
+    results[aoi.id] = 0;
+  }
 
   for (const f of fixations) {
-    for (const aoi of aoiList) {
-      const inside =
-        f.x >= aoi.x &&
-        f.x <= aoi.x + aoi.width &&
-        f.y >= aoi.y &&
-        f.y <= aoi.y + aoi.height;
+    const p: Point = { x: f.x, y: f.y };
+    const duration = f.endTime - f.startTime;
 
-      if (inside) {
-        const duration = f.endTime - f.startTime;
+    for (const aoi of aoiList) {
+      if (pointInPolygon(p, aoi.vertices)) {
         results[aoi.id] += duration;
       }
     }
@@ -380,11 +450,145 @@ function computeAOITimes(fixations: Fixation[], aoiList: AOI[]) {
   return results;
 }
 
+function drawAOIHistogram(aoiTimes: Record<string, number>): void {
+  const canvas = document.getElementById("aoi-histogram") as HTMLCanvasElement | null;
+  if (!canvas) {
+    console.error("Canvas aoi-histogram introuvable");
+    return;
+  }
+  const ctx = canvas.getContext("2d");
+  if (!ctx) {
+    console.error("Impossible d'obtenir le contexte 2D pour l'histogramme");
+    return;
+  }
+
+  const entries = Object.entries(aoiTimes); // [ [id, time], ... ]
+  if (entries.length === 0) {
+    return;
+  }
+
+  const totalTime = entries.reduce((sum, [, t]) => sum + t, 0);
+  if (totalTime <= 0) {
+    // Personne n'est entré dans aucune AOI
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.font = "16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText("Aucune fixation dans les AOI", canvas.width / 2, canvas.height / 2);
+    return;
+  }
+
+  // Normalisation : proportions entre 0 et 1
+  const normalized = entries.map(([id, t]) => ({
+    id,
+    time: t,
+    proportion: t / totalTime
+  }));
+
+  // Paramètres graphiques
+  const marginLeft = 60;
+  const marginRight = 20;
+  const marginTop = 20;
+  const marginBottom = 60;
+
+  const plotWidth = canvas.width - marginLeft - marginRight;
+  const plotHeight = canvas.height - marginTop - marginBottom;
+
+  const n = normalized.length;
+  const barGap = 10;
+  const barWidth = Math.max(10, (plotWidth - barGap * (n - 1)) / n);
+
+  // Nettoyage
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  // Axe Y (0 → 1)
+  ctx.strokeStyle = "black";
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(marginLeft, marginTop);
+  ctx.lineTo(marginLeft, marginTop + plotHeight);
+  ctx.stroke();
+
+  // Axe X
+  ctx.beginPath();
+  ctx.moveTo(marginLeft, marginTop + plotHeight);
+  ctx.lineTo(marginLeft + plotWidth, marginTop + plotHeight);
+  ctx.stroke();
+
+  ctx.font = "12px sans-serif";
+  ctx.textAlign = "right";
+  ctx.textBaseline = "middle";
+
+  // Marques sur l’axe Y (0, 0.25, 0.5, 0.75, 1)
+  const yTicks = [0, 0.25, 0.5, 0.75, 1];
+  for (const v of yTicks) {
+    const y = marginTop + plotHeight * (1 - v);
+    ctx.beginPath();
+    ctx.moveTo(marginLeft - 5, y);
+    ctx.lineTo(marginLeft, y);
+    ctx.stroke();
+    ctx.fillText((v * 100).toFixed(0) + " %", marginLeft - 8, y);
+  }
+
+  // Dessin des barres
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  const maxBarHeight = plotHeight; // 1 = plein pot
+
+  normalized.forEach((item, index) => {
+    const x =
+      marginLeft + index * (barWidth + barGap);
+    const barHeight = item.proportion * maxBarHeight;
+    const y = marginTop + plotHeight - barHeight;
+
+    // Barre
+    ctx.fillStyle = "rgba(0, 120, 255, 0.7)";
+    ctx.fillRect(x, y, barWidth, barHeight);
+
+    // Contour
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.8)";
+    ctx.strokeRect(x, y, barWidth, barHeight);
+
+    // Label AOI (id) sous la barre
+    const labelY = marginTop + plotHeight + 5;
+    ctx.save();
+    // Si ton label est long, tu peux le écrire verticalement
+    // ici je laisse horizontal pour commencer
+    ctx.translate(x + barWidth / 2, labelY);
+    ctx.rotate(0);
+    ctx.fillStyle = "black";
+    ctx.fillText(item.id, 0, 0);
+    ctx.restore();
+
+    // Pourcentage au-dessus de la barre
+    ctx.textBaseline = "bottom";
+    ctx.fillStyle = "black";
+    ctx.fillText(
+      (item.proportion * 100).toFixed(1) + "%",
+      x + barWidth / 2,
+      y - 2
+    );
+    ctx.textBaseline = "top"; // on remet pour les labels suivants
+  });
+
+  // Titre (optionnel)
+  ctx.font = "14px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(
+    "Proportion du temps de fixation par AOI",
+    canvas.width / 2,
+    2
+  );
+}
+
+
 async function main() {
   try {
     await Promise.all([
       waitForImage("stimulus-heat"),
       waitForImage("stimulus-fix"),
+      waitForImage("stimulus-aoi"),
     ]);
 
     const points = await loadCSVFromServer("./data/gaze.csv");
@@ -401,15 +605,12 @@ async function main() {
 
     drawFixations(fixations);
 
-    const AOIS: AOI[] = [
-      { id: "zone-1", x: 100, y: 150, width: 200, height: 150 },
-      { id: "zone-2", x: 450, y: 100, width: 250, height: 200 },
-    ];
+    drawPolygonAOIs(POLYGON_AOIS);
 
-    drawAOIs(AOIS);
+    const aoiTimes = computePolygonAOITimes(fixations, POLYGON_AOIS);
+    console.log("Temps par AOI polygonale (ms) :", aoiTimes);
 
-    const aoiTimes = computeAOITimes(fixations, AOIS);
-    console.log("Temps par AOI :", aoiTimes);
+    drawAOIHistogram(aoiTimes);
   } catch (err) {
     console.error(err);
   }
