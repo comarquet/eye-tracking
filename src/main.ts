@@ -92,6 +92,7 @@ function computeDensityMap(
   const s = sigma ?? radius / 2; // largeur de la gaussienne
   const twoSigma2 = 2 * s * s;
 
+
   for (const p of points) {
     const cx = Math.round(p.x);
     const cy = Math.round(p.y);
@@ -154,7 +155,8 @@ function createHeatmapImageData(
       continue;
     }
 
-    const norm = v / maxVal; // entre 0 et 1
+    const gamma = 0.3; // < 1 = augmente les valeurs faibles
+    const norm = Math.pow(v / maxVal, gamma);
 
     const { r, g, b } = colormapJet(norm);
 
@@ -163,6 +165,9 @@ function createHeatmapImageData(
     data[offset + 2] = b;
 
     // transparence en fonction de la densité (tu peux ajuster le facteur)
+    // const a = 40 + 175 * norm;
+    // data[offset + 3] = Math.round(a);
+
     data[offset + 3] = Math.round(255 * norm);
   }
 
@@ -223,8 +228,9 @@ function renderHeatmap(points: GazePoint[]): void {
   // const img = document.getElementById("background") as HTMLImageElement;
   // ctx.drawImage(img, 0, 0, width, height);
 
-  const radius = 40; // rayon en pixels autour de chaque point (à ajuster)
-  const density = computeDensityMap(points, width, height, radius);
+  const radius = 30; // rayon en pixels autour de chaque point (à ajuster)
+  const sigma = 7;
+  const density = computeDensityMap(points, width, height, radius, sigma);
 
   const heatmapData = createHeatmapImageData(density, width, height);
 
