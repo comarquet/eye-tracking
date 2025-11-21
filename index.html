@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+  <meta charset="UTF-8" />
+  <title>Test CSV + Heatmap</title>
+  <style>
+    #viewer {
+      position: relative;
+      display: inline-block;
+    }
+  </style>
+</head>
+
+<body>
+
+  <h2>Charger un CSV</h2>
+  <input type="file" id="csvFile" accept=".csv">
+
+  <div id="viewer">
+    <img id="stimulus" src="image.jpg" alt="stimulus" />
+    <canvas id="heatmap"></canvas>
+  </div>
+
+  <!-- IMPORTANT : module + chemin vers le JS compilé -->
+  <script type="module" src="./dist/main.js"></script>
+</body>
+
+</html>

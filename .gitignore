@@ -1,0 +1,40 @@
+# Build JS généré par TypeScript
+dist/
+
+# Dépendances Node
+node_modules/
+
+# Verrous / fichiers auto-générés
+package-lock.json
+
+# Fichiers volumineux ou locaux
+repomix-output.txt
+
+# Fichiers des éditeurs
+.vscode/
+.idea/
+
+# Fichiers système
+.DS_Store
+Thumbs.db
+# Node modules (si jamais tu en ajoutes plus tard)
+node_modules/
+
+# Build TypeScript → JavaScript
+dist/
+
+# Fichiers temporaires de l’OS
+.DS_Store
+Thumbs.db
+
+# Logs éventuels
+*.log
+
+# CSV de données (si tu ne veux pas versionner les vrais points de regard)
+data/*.csv
+
+# Fichiers générés par les éditeurs
+.vscode/
+.idea/
+
+image.jpg
