@@ -1,9 +1,10 @@
 console.log("main.ts exécuté"); 
 
-interface GazePoint {
-  predX_px: number;
-  predY_px: number;
-}
+type GazePoint = {
+  x: number;
+  y: number;
+  weight?: number;
+};
 
 async function loadCSVFromServer(url: string): Promise<GazePoint[]> {
   const text = await fetch(url).then(r => {
@@ -29,7 +30,7 @@ async function loadCSVFromServer(url: string): Promise<GazePoint[]> {
     const y = parseFloat(row[colY]);
 
     if (!isNaN(x) && !isNaN(y)) {
-      points.push({ predX_px: x, predY_px: y });
+      points.push({ x, y });
     }
   }
 
@@ -77,79 +78,101 @@ function setupCanvas(): HTMLCanvasElement {
 }
 
 /**
- * Dessine une carte de densité en niveau de gris à partir des points de regard.
+ * Calcule une carte de densité (grille width x height) à partir des points.
+ * On ajoute une gaussienne de rayon "radius" autour de chaque point.
  */
-function drawDensity(
-  ctx: CanvasRenderingContext2D,
+function computeDensityMap(
   points: GazePoint[],
-  radius: number = 60
-): void {
-  const { width, height } = ctx.canvas;
-  ctx.clearRect(0, 0, width, height);
-
-  ctx.globalAlpha = 0.25;
-  ctx.globalCompositeOperation = "lighter";
+  width: number,
+  height: number,
+  radius: number,
+  sigma?: number
+): Float32Array {
+  const density = new Float32Array(width * height);
+  const s = sigma ?? radius / 2; // largeur de la gaussienne
+  const twoSigma2 = 2 * s * s;
 
   for (const p of points) {
-    const x = p.predX_px;
-    const y = p.predY_px;
+    const cx = Math.round(p.x);
+    const cy = Math.round(p.y);
+    const w = p.weight ?? 1;
 
-    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius);
-    gradient.addColorStop(0, "rgba(0,0,0,1)");
-    gradient.addColorStop(1, "rgba(0,0,0,0)");
+    const xMin = Math.max(0, cx - radius);
+    const xMax = Math.min(width - 1, cx + radius);
+    const yMin = Math.max(0, cy - radius);
+    const yMax = Math.min(height - 1, cy + radius);
 
-    ctx.fillStyle = gradient;
-    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2);
+    for (let y = yMin; y <= yMax; y++) {
+      const dy = y - cy;
+      for (let x = xMin; x <= xMax; x++) {
+        const dx = x - cx;
+        const dist2 = dx * dx + dy * dy;
+
+        if (dist2 > radius * radius) continue;
+
+        const k = Math.exp(-dist2 / twoSigma2); // noyau gaussien
+        const idx = y * width + x;
+        density[idx] += w * k;
+      }
+    }
   }
 
-  ctx.globalAlpha = 1.0;
-  ctx.globalCompositeOperation = "source-over";
+  return density;
 }
 
 /**
- * Applique une color map sur la carte de densité.
+ * Transforme une carte de densité en ImageData colorisée (Jet).
  */
-function colorizeHeatmap(ctx: CanvasRenderingContext2D): void {
-  const { width, height } = ctx.canvas;
-  const imageData = ctx.getImageData(0, 0, width, height);
+function createHeatmapImageData(
+  density: Float32Array,
+  width: number,
+  height: number
+): ImageData {
+  const imageData = new ImageData(width, height);
   const data = imageData.data;
 
-  // 1. trouver la valeur max (on utilise le canal rouge)
+  // Chercher la densité max pour normaliser
   let maxVal = 0;
-  for (let i = 0; i < data.length; i += 4) {
-    if (data[i] > maxVal) {
-      maxVal = data[i];
-    }
+  for (let i = 0; i < density.length; i++) {
+    if (density[i] > maxVal) maxVal = density[i];
   }
   if (maxVal === 0) {
-    return;
+    // Pas de points -> heatmap vide
+    return imageData;
   }
 
-  // 2. colorisation
-  for (let i = 0; i < data.length; i += 4) {
-    const value = data[i]; // r == g == b
-    const norm = value / maxVal;
+  for (let i = 0; i < density.length; i++) {
+    const v = density[i];
 
-    if (norm === 0) {
-      // pixel sans densité -> transparent
-      data[i + 3] = 0;
+    const offset = i * 4;
+
+    if (v <= 0) {
+      data[offset] = 0;
+      data[offset + 1] = 0;
+      data[offset + 2] = 0;
+      data[offset + 3] = 0;
       continue;
     }
 
-    const { r, g, b, a } = colormapJet(norm);
-    data[i] = r;
-    data[i + 1] = g;
-    data[i + 2] = b;
-    data[i + 3] = a;
+    const norm = v / maxVal; // entre 0 et 1
+
+    const { r, g, b } = colormapJet(norm);
+
+    data[offset] = r;
+    data[offset + 1] = g;
+    data[offset + 2] = b;
+
+    // transparence en fonction de la densité (tu peux ajuster le facteur)
+    data[offset + 3] = Math.round(255 * norm);
   }
 
-  ctx.putImageData(imageData, 0, 0);
+  return imageData;
 }
 
 /**
  * Simple colormap bleu -> cyan -> vert -> jaune -> rouge.
  */
-function colormapJet(t: number): { r: number; g: number; b: number; a: number } {
+function colormapJet(t: number): { r: number; g: number; b: number } {
   t = Math.max(0, Math.min(1, t));
 
   let r = 0;
@@ -178,8 +201,9 @@ function colormapJet(t: number): { r: number; g: number; b: number; a: number } 
     b = 0;
   }
 
-  const alpha = Math.round(255 * 0.8);
-  return { r, g, b, a: alpha };
+  // const alpha = Math.round(255 * 0.8);
+  // return { r, g, b, a: alpha };
+  return { r, g, b };
 }
 
 /**
@@ -193,9 +217,20 @@ function renderHeatmap(points: GazePoint[]): void {
     return;
   }
 
-  drawDensity(ctx, points, 60);
-  colorizeHeatmap(ctx);
+  const { width, height } = canvas;
+
+  // 1) (optionnel) dessiner l'image de fond ici si ce n'est pas déjà fait
+  // const img = document.getElementById("background") as HTMLImageElement;
+  // ctx.drawImage(img, 0, 0, width, height);
+
+  const radius = 40; // rayon en pixels autour de chaque point (à ajuster)
+  const density = computeDensityMap(points, width, height, radius);
+
+  const heatmapData = createHeatmapImageData(density, width, height);
+
+  ctx.putImageData(heatmapData, 0, 0);
 }
+
 
 
 async function main() {
