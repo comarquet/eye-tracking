@@ -43,6 +43,27 @@ export function computePolygonAOITimes(
     return results;
 }
 
+/**
+ * Trouve la première fixation qui tombe dans une AOI et retourne le nom de l'AOI
+ * @param fixations Liste des fixations
+ * @param aoiList Liste des AOIs
+ * @returns Le nom de l'AOI de la première fixation, ou null si aucune fixation ne tombe dans une AOI
+ */
+export function findFirstFixationInAOI(
+    fixations: Fixation[],
+    aoiList: PolygonAOI[]
+): string | null {
+    for (const f of fixations) {
+        const p: Point = { x: f.x, y: f.y };
+        for (const aoi of aoiList) {
+            if (pointInPolygon(p, aoi.vertices)) {
+                return aoi.id;
+            }
+        }
+    }
+    return null;
+}
+
 export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
     const canvasIds = ["aoi-fix", "aoi-heat"];
     const imageIds = ["stimulus-fix", "stimulus-heat"];

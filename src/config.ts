@@ -68,6 +68,7 @@ export const POLYGON_AOIS: PolygonAOI[] = [];
 // paramètres de détection de fixations
 export const SPATIAL_RADIUS_PX = 40;
 export const MIN_DURATION_MS = 80;
+export const VELOCITY_THRESHOLD_PX_MS = 1.0; // 2000 px/s pour IVT - adapté aux données 240 Hz
 
 // paramètres heatmap
 export const HEATMAP_RADIUS = 30;
