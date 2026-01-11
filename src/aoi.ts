@@ -44,38 +44,50 @@ export function computePolygonAOITimes(
 }
 
 export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
-    const canvas = setupCanvas("stimulus-aoi", "aoi");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D pour les AOI");
-        return;
-    }
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineWidth = 2;
-    ctx.font = "16px sans-serif";
-    ctx.textBaseline = "top";
-
-    for (const aoi of aoiList) {
-        const vertices = aoi.vertices;
-        if (vertices.length < 3) continue;
-
-        ctx.beginPath();
-        ctx.moveTo(vertices[0].x, vertices[0].y);
-        for (let i = 1; i < vertices.length; i++) {
-            ctx.lineTo(vertices[i].x, vertices[i].y);
+    const canvasIds = ["aoi-fix", "aoi-heat"];
+    const imageIds = ["stimulus-fix", "stimulus-heat"];
+    
+    for (let i = 0; i < canvasIds.length; i++) {
+        const canvas = setupCanvas(imageIds[i], canvasIds[i]);
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+            console.error(`Impossible d'obtenir le contexte 2D pour ${canvasIds[i]}`);
+            continue;
         }
-        ctx.closePath();
 
-        ctx.fillStyle = "rgba(153, 255, 153, 0.30)";
-        ctx.fill();
+        const img = document.getElementById(imageIds[i]) as HTMLImageElement;
+        const scaleX = canvas.width / 900;
+        const scaleY = canvas.height / 600;
 
-        ctx.strokeStyle = "rgba(204, 102, 0, 0.9)";
-        ctx.stroke();
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.lineWidth = 2;
+        ctx.font = "16px sans-serif";
+        ctx.textBaseline = "top";
+
+        for (const aoi of aoiList) {
+            const vertices = aoi.vertices;
+            if (vertices.length < 3) continue;
+
+            ctx.beginPath();
+            ctx.moveTo(vertices[0].x * scaleX, vertices[0].y * scaleY);
+            for (let j = 1; j < vertices.length; j++) {
+                ctx.lineTo(vertices[j].x * scaleX, vertices[j].y * scaleY);
+            }
+            ctx.closePath();
+
+            ctx.fillStyle = "rgba(153, 255, 153, 0.30)";
+            ctx.fill();
+
+            ctx.strokeStyle = "rgba(204, 102, 0, 0.9)";
+            ctx.stroke();
+        }
     }
 }
 
-export function drawAOIHistogram(aoiTimes: Record<string, number>): void {
+export function drawAOIHistogram(
+    aoiTimes: Record<string, number>,
+    totalFixationTime: number
+): void {
     const canvas = document.getElementById("aoi-histogram") as HTMLCanvasElement | null;
     if (!canvas) {
         console.error("Canvas aoi-histogram introuvable");
@@ -90,13 +102,14 @@ export function drawAOIHistogram(aoiTimes: Record<string, number>): void {
     const entries = Object.entries(aoiTimes);
     if (entries.length === 0) return;
 
-    const totalTime = entries.reduce((sum, [, t]) => sum + t, 0);
+    const totalTime = totalFixationTime;
+
     if (totalTime <= 0) {
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.font = "16px sans-serif";
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
-        ctx.fillText("Aucune fixation dans les AOI", canvas.width / 2, canvas.height / 2);
+        ctx.fillText("Aucune fixation", canvas.width / 2, canvas.height / 2);
         return;
     }
 
@@ -183,7 +196,7 @@ export function drawAOIHistogram(aoiTimes: Record<string, number>): void {
     ctx.textAlign = "center";
     ctx.textBaseline = "top";
     ctx.fillText(
-        "Proportion du temps de fixation par AOI",
+        "Proportion du temps de fixation par AOI (sur le total image)",
         canvas.width / 2,
         2
     );

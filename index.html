@@ -5,36 +5,106 @@
   <meta charset="UTF-8" />
   <title>Heatmap + séquence de fixations</title>
   <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 20px;
+    }
+
+    .controls {
+      margin-bottom: 20px;
+      padding: 15px;
+      background-color: #f0f0f0;
+      border-radius: 5px;
+    }
+
+    .controls label {
+      font-weight: bold;
+      margin-right: 10px;
+    }
+
+    .controls select {
+      padding: 5px 10px;
+      font-size: 14px;
+    }
+
     .viewer {
       position: relative;
       display: inline-block;
       margin-bottom: 20px;
     }
-  
+
     .viewer canvas {
       position: absolute;
       left: 0;
       top: 0;
       pointer-events: none;
     }
+
+    .comparison {
+      margin-top: 20px;
+      padding: 15px;
+      background-color: #f9f9f9;
+      border-radius: 5px;
+    }
+
+    .comparison h2 {
+      margin-top: 0;
+    }
+
+    .comparison-metrics {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 15px;
+      margin-top: 10px;
+    }
+
+    .metric-card {
+      padding: 10px;
+      background-color: white;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+    }
+
+    .metric-card h3 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      color: #666;
+    }
+
+    .metric-card .value {
+      font-size: 20px;
+      font-weight: bold;
+      color: #333;
+    }
   </style>
 </head>
 
 <body>
 
+  <div class="controls">
+    <label for="image-select">Sélectionner une image:</label>
+    <select id="image-select">
+      <option value="i05june05_static_street_boston_p1010764">i05june05 - Street Boston</option>
+      <option value="i1032358">i1032358</option>
+      <option value="i1032393">i1032393</option>
+    </select>
+  </div>
+
+  <div id="metrics-section" class="comparison">
+    <h2>Métriques d'analyse</h2>
+    <div id="metrics-display" class="comparison-metrics"></div>
+  </div>
+
   <div class="viewer" id="viewer-fix">
     <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
     <canvas id="fixations"></canvas>
+    <canvas id="aoi-fix"></canvas>
   </div>
   
   <div class="viewer" id="viewer-heat">
     <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
     <canvas id="heatmap"></canvas>
-  </div>
-
-  <div class="viewer" id="viewer-aoi">
-    <img id="stimulus-aoi" src="image.jpg" width="900" />
-    <canvas id="aoi"></canvas>
+    <canvas id="aoi-heat"></canvas>
   </div>
 
   <div id="viewer-aoi-hist" style="margin-top: 20px;">

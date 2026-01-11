@@ -1,38 +1,69 @@
 import type { PolygonAOI } from "./types.js";
 
-export const POLYGON_AOIS: PolygonAOI[] = [
-    {
-        id: "AOI-parasol",
-        vertices: [
-            { x: 89, y: 446 },
-            { x: 108, y: 449 },
-            { x: 110, y: 429 },
-            { x: 140, y: 408 },
-            { x: 112, y: 401 },
-            { x: 113, y: 330 },
-            { x: 332, y: 312 },
-            { x: 110, y: 188 },
-            { x: 2, y: 220 },
-            { x: 2, y: 309 },
-            { x: 91, y: 315 },
-            { x: 87, y: 406 },
-            { x: 58, y: 411 },
-            { x: 89, y: 427 },
-            { x: 89, y: 446 }
-        ]
-    },
-    {
-        id: "AOI-island",
-        vertices: [
-            { x: 333, y: 332 },
-            { x: 632, y: 334 },
-            { x: 616, y: 319 },
-            { x: 584, y: 332 },
-            { x: 580, y: 299 },
-            { x: 326, y: 297 }
-        ]
-    }
-];
+export const POLYGON_AOIS_MAP: Record<string, PolygonAOI[]> = {
+    "i05june05_static_street_boston_p1010764": [
+        {
+            id: "AOI-1",
+            vertices: [
+                { x: 660, y: 350 },
+                { x: 810, y: 350 },
+                { x: 810, y: 460 },
+                { x: 660, y: 460 }
+            ]
+        },
+        {
+            id: "AOI-2",
+            vertices: [
+                { x: 0, y: 0 },
+                { x: 200, y: 0 },
+                { x: 200, y: 200 },
+                { x: 0, y: 200 }
+            ]
+        }
+    ],
+    "i1032358": [
+        {
+            id: "AOI-1",
+            vertices: [
+                { x: 410, y: 370 },
+                { x: 490, y: 370 },
+                { x: 490, y: 450 },
+                { x: 410, y: 450 }
+            ]
+        },
+        {
+            id: "AOI-2",
+            vertices: [
+                { x: 0, y: 0 },
+                { x: 200, y: 0 },
+                { x: 200, y: 200 },
+                { x: 0, y: 200 }
+            ]
+        }
+    ],
+    "i1032393": [
+        {
+            id: "AOI-1",
+            vertices: [
+                { x: 450, y: 310 },
+                { x: 550, y: 310 },
+                { x: 550, y: 430 },
+                { x: 450, y: 430 }
+            ]
+        },
+        {
+            id: "AOI-2",
+            vertices: [
+                { x: 80, y: 490 },
+                { x: 150, y: 490 },
+                { x: 150, y: 560 },
+                { x: 80, y: 560 }
+            ]
+        }
+    ]
+};
+
+export const POLYGON_AOIS: PolygonAOI[] = [];
 
 // paramètres de détection de fixations
 export const SPATIAL_RADIUS_PX = 40;
