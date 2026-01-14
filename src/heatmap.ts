@@ -1,6 +1,5 @@
 import type { GazePoint } from "./types.js";
 import { setupCanvas } from "./canvasUtils.js";
-import { HEATMAP_RADIUS, HEATMAP_SIGMA } from "./config.js";
 
 function computeDensityMap(
     points: GazePoint[],
@@ -69,7 +68,8 @@ function colormapJet(t: number): { r: number; g: number; b: number } {
 function createHeatmapImageData(
     density: Float32Array,
     width: number,
-    height: number
+    height: number,
+    gamma: number
 ): ImageData {
     const imageData = new ImageData(width, height);
     const data = imageData.data;
@@ -89,7 +89,6 @@ function createHeatmapImageData(
             continue;
         }
 
-        const gamma = 0.3;
         const norm = Math.pow(v / maxVal, gamma);
 
         const { r, g, b } = colormapJet(norm);
@@ -103,7 +102,7 @@ function createHeatmapImageData(
     return imageData;
 }
 
-export function renderHeatmap(points: GazePoint[]): void {
+export function renderHeatmap(points: GazePoint[], radius: number, sigma: number, gamma: number): void {
     const canvas = setupCanvas("stimulus-heat", "heatmap");
     const ctx = canvas.getContext("2d");
     if (!ctx) {
@@ -117,10 +116,10 @@ export function renderHeatmap(points: GazePoint[]): void {
         points,
         width,
         height,
-        HEATMAP_RADIUS,
-        HEATMAP_SIGMA
+        radius,
+        sigma
     );
 
-    const heatmapData = createHeatmapImageData(density, width, height);
+    const heatmapData = createHeatmapImageData(density, width, height, gamma);
     ctx.putImageData(heatmapData, 0, 0);
 }

@@ -7,26 +7,251 @@
   <style>
     body {
       font-family: Arial, sans-serif;
-      margin: 20px;
+      margin: 0;
+      padding: 0;
     }
 
-    .controls {
-      margin-bottom: 20px;
-      padding: 15px;
-      background-color: #f0f0f0;
+    /* Bouton toggle */
+    .panel-toggle {
+      position: fixed;
+      top: 20px;
+      left: 20px;
+      z-index: 1000;
+      padding: 10px 15px;
+      background-color: #007bff;
+      color: white;
+      border: none;
       border-radius: 5px;
+      font-size: 20px;
+      cursor: pointer;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+      transition: background-color 0.2s;
+    }
+
+    .panel-toggle:hover {
+      background-color: #0056b3;
+    }
+
+    /* Layout principal */
+    .main-container {
+      display: flex;
+      gap: 0;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 380px;
+      flex-shrink: 0;
+      background-color: #f8f9fa;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+      overflow-y: auto;
+      max-height: 100vh;
+      position: sticky;
+      top: 0;
+      align-self: flex-start;
+      transition: width 0.3s ease, opacity 0.3s ease, padding 0.3s ease;
+    }
+
+    .sidebar.collapsed {
+      width: 0;
+      padding: 0;
+      opacity: 0;
+      overflow: hidden;
+    }
+
+    .content-area {
+      flex: 1;
+      padding: 20px;
+      min-width: 0;
+      overflow-x: auto;
+    }
+
+    /* Contrôles existants */
+    .controls {
+      padding: 15px;
+      background-color: #ffffff;
+      border-radius: 5px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.1);
     }
 
     .controls label {
       font-weight: bold;
       margin-right: 10px;
+      display: block;
+      margin-bottom: 5px;
+      font-size: 13px;
     }
 
     .controls select {
-      padding: 5px 10px;
+      width: 100%;
+      padding: 8px;
       font-size: 14px;
+      border: 1px solid #ddd;
+      border-radius: 3px;
+      margin-bottom: 15px;
     }
 
+    .controls select:last-child {
+      margin-bottom: 0;
+    }
+
+    /* Panneau de configuration */
+    .control-panel {
+      background-color: #ffffff;
+      border-radius: 8px;
+      padding: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+
+    .control-panel-header {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 20px;
+      padding-bottom: 15px;
+      border-bottom: 2px solid #dee2e6;
+    }
+
+    .control-panel-header h3 {
+      margin: 0;
+      font-size: 18px;
+      color: #333;
+    }
+
+    .control-panel-actions {
+      display: flex;
+      gap: 10px;
+      flex-direction: column;
+    }
+
+    .preset-select {
+      padding: 6px 10px;
+      border: 1px solid #ced4da;
+      border-radius: 4px;
+      font-size: 13px;
+      background-color: white;
+      cursor: pointer;
+    }
+
+    .reset-button {
+      padding: 8px 12px;
+      background-color: #6c757d;
+      color: white;
+      border: none;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 13px;
+      transition: background-color 0.2s;
+    }
+
+    .reset-button:hover {
+      background-color: #5a6268;
+    }
+
+    .control-section {
+      margin-bottom: 25px;
+      transition: opacity 0.2s;
+    }
+
+    .control-section h4 {
+      margin: 0 0 15px 0;
+      font-size: 15px;
+      color: #495057;
+      font-weight: 600;
+    }
+
+    .control-section.disabled {
+      opacity: 0.4;
+      pointer-events: none;
+    }
+
+    .control-group {
+      margin-bottom: 18px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 14px;
+      color: #495057;
+      font-weight: normal;
+    }
+
+    .param-label {
+      font-weight: 500;
+    }
+
+    .param-value-container {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .param-value {
+      font-weight: bold;
+      color: #007bff;
+      min-width: 35px;
+      text-align: right;
+    }
+
+    .param-unit {
+      color: #6c757d;
+      font-size: 12px;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: #dee2e6;
+      outline: none;
+      -webkit-appearance: none;
+    }
+
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #007bff;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    input[type="range"]::-webkit-slider-thumb:hover {
+      background: #0056b3;
+    }
+
+    input[type="range"]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: #007bff;
+      cursor: pointer;
+      border: none;
+      transition: background 0.2s;
+    }
+
+    input[type="range"]::-moz-range-thumb:hover {
+      background: #0056b3;
+    }
+
+    .shared-param-note {
+      font-size: 12px;
+      color: #6c757d;
+      font-style: italic;
+      padding: 8px;
+      background-color: #f8f9fa;
+      border-radius: 3px;
+    }
+
+    /* Viewers et métriques */
     .viewer {
       position: relative;
       display: inline-block;
@@ -41,7 +266,8 @@
     }
 
     .comparison {
-      margin-top: 20px;
+      margin-top: 0;
+      margin-bottom: 20px;
       padding: 15px;
       background-color: #f9f9f9;
       border-radius: 5px;
@@ -76,45 +302,77 @@
       font-weight: bold;
       color: #333;
     }
+
+    /* Responsive */
+    @media (max-width: 1200px) {
+      .main-container {
+        flex-direction: column;
+      }
+
+      .sidebar {
+        width: 100%;
+        max-height: none;
+      }
+
+      .sidebar.collapsed {
+        height: 0;
+        padding: 0;
+      }
+
+      .panel-toggle {
+        top: 10px;
+        left: 10px;
+      }
+    }
   </style>
 </head>
 
 <body>
 
-  <div class="controls">
-    <label for="image-select">Sélectionner une image:</label>
-    <select id="image-select">
-      <option value="i05june05_static_street_boston_p1010764">i05june05 - Street Boston</option>
-      <option value="i1032358">i1032358</option>
-      <option value="i1032393">i1032393</option>
-    </select>
+  <button id="toggle-panel" class="panel-toggle">☰</button>
 
-    <label for="algorithm-select" style="margin-left: 30px;">Algorithme de détection:</label>
-    <select id="algorithm-select">
-      <option value="IDT">I-DT (Dispersion-Threshold)</option>
-      <option value="IVT">I-VT (Velocity-Threshold)</option>
-    </select>
-  </div>
+  <div class="main-container">
+    <aside class="sidebar collapsed">
+      <div class="controls">
+        <label for="image-select">Sélectionner une image:</label>
+        <select id="image-select">
+          <option value="i05june05_static_street_boston_p1010764">i05june05 - Street Boston</option>
+          <option value="i1032358">i1032358</option>
+          <option value="i1032393">i1032393</option>
+        </select>
 
-  <div id="metrics-section" class="comparison">
-    <h2>Métriques d'analyse</h2>
-    <div id="metrics-display" class="comparison-metrics"></div>
-  </div>
+        <label for="algorithm-select">Algorithme de détection:</label>
+        <select id="algorithm-select">
+          <option value="IDT">I-DT (Dispersion-Threshold)</option>
+          <option value="IVT">I-VT (Velocity-Threshold)</option>
+        </select>
+      </div>
 
-  <div class="viewer" id="viewer-fix">
-    <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
-    <canvas id="fixations"></canvas>
-    <canvas id="aoi-fix"></canvas>
-  </div>
-  
-  <div class="viewer" id="viewer-heat">
-    <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
-    <canvas id="heatmap"></canvas>
-    <canvas id="aoi-heat"></canvas>
-  </div>
+      <div id="control-panel-container"></div>
+    </aside>
 
-  <div id="viewer-aoi-hist" style="margin-top: 20px;">
-    <canvas id="aoi-histogram" width="900" height="250"></canvas>
+    <main class="content-area">
+      <div id="metrics-section" class="comparison">
+        <h2>Métriques d'analyse</h2>
+        <div id="metrics-display" class="comparison-metrics"></div>
+      </div>
+
+      <div class="viewer" id="viewer-fix">
+        <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
+        <canvas id="fixations"></canvas>
+        <canvas id="aoi-fix"></canvas>
+      </div>
+
+      <div class="viewer" id="viewer-heat">
+        <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
+        <canvas id="heatmap"></canvas>
+        <canvas id="aoi-heat"></canvas>
+      </div>
+
+      <div id="viewer-aoi-hist" style="margin-top: 20px;">
+        <canvas id="aoi-histogram" width="900" height="250"></canvas>
+      </div>
+    </main>
   </div>
 
   <script type="module" src="./dist/main.js"></script>

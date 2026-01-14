@@ -11,12 +11,14 @@ import {
   computeFixationCountPerAOI
 } from "./fixations.js";
 import { drawPolygonAOIs, computePolygonAOITimes, drawAOIHistogram } from "./aoi.js";
-import { POLYGON_AOIS_MAP, SPATIAL_RADIUS_PX, MIN_DURATION_MS, VELOCITY_THRESHOLD_PX_MS } from "./config.js";
+import { POLYGON_AOIS_MAP } from "./config.js";
 import {
   computeSaccades,
   computeScanpathMetrics,
   computeSpatialDistribution
 } from "./statistics.js";
+import { ParametersManager } from "./parametersManager.js";
+import { ControlPanel } from "./controlPanel.js";
 
 async function processImage(imageId: string) {
   try {
@@ -36,16 +38,19 @@ async function processImage(imageId: string) {
 
     const points = await loadRawGazeData(rawDataPath);
 
-    renderHeatmap(points);
+    const paramsManager = ParametersManager.getInstance();
+    const params = paramsManager.getAll();
+
+    renderHeatmap(points, params.heatmapRadius, params.heatmapSigma, params.heatmapGamma);
 
     const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
     const algorithm = algorithmSelect.value;
 
     let fixations;
     if (algorithm === "IVT") {
-      fixations = computeFixationsIVT(points, VELOCITY_THRESHOLD_PX_MS, MIN_DURATION_MS);
+      fixations = computeFixationsIVT(points, params.velocityThresholdPxMs, params.minDurationMs);
     } else {
-      fixations = computeFixationsIDT(points, SPATIAL_RADIUS_PX, MIN_DURATION_MS);
+      fixations = computeFixationsIDT(points, params.spatialRadiusPx, params.minDurationMs);
     }
 
     drawFixations(fixations);
@@ -188,15 +193,40 @@ async function main() {
   const imageSelect = document.getElementById("image-select") as HTMLSelectElement;
   const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
 
+  // Initialiser le panneau de contrôle
+  const controlPanel = new ControlPanel('control-panel-container');
+
+  // Bouton toggle pour afficher/cacher le panneau
+  const toggleButton = document.getElementById('toggle-panel');
+  if (toggleButton) {
+    toggleButton.addEventListener('click', () => {
+      controlPanel.toggle();
+    });
+  }
+
+  // S'abonner aux changements de paramètres
+  const paramsManager = ParametersManager.getInstance();
+  paramsManager.subscribe(async () => {
+    const imageId = imageSelect.value;
+    await processImage(imageId);
+  });
+
   imageSelect.addEventListener("change", async () => {
     const imageId = imageSelect.value;
     await processImage(imageId);
   });
 
   algorithmSelect.addEventListener("change", async () => {
+    const algorithm = algorithmSelect.value as 'IDT' | 'IVT';
+    controlPanel.updateForAlgorithm(algorithm);
+
     const imageId = imageSelect.value;
     await processImage(imageId);
   });
+
+  // Initialisation
+  const initialAlgorithm = algorithmSelect.value as 'IDT' | 'IVT';
+  controlPanel.updateForAlgorithm(initialAlgorithm);
 
   const initialImage = imageSelect.value;
   await processImage(initialImage);

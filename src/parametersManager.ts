@@ -1,0 +1,261 @@
+export interface AlgorithmParameters {
+  spatialRadiusPx: number;
+  minDurationMs: number;
+  velocityThresholdPxMs: number;
+  heatmapRadius: number;
+  heatmapSigma: number;
+  heatmapGamma: number;
+}
+
+export interface ParameterConfig {
+  min: number;
+  max: number;
+  step: number;
+  defaultValue: number;
+  label: string;
+  unit: string;
+  algorithmType: 'IDT' | 'IVT' | 'both' | 'heatmap';
+}
+
+export type PresetName = 'standard' | 'precision' | 'rapide';
+
+export interface Preset {
+  name: PresetName;
+  displayName: string;
+  parameters: AlgorithmParameters;
+}
+
+export class ParametersManager {
+  private static instance: ParametersManager;
+  private parameters: AlgorithmParameters;
+  private listeners: Set<(params: AlgorithmParameters) => void>;
+
+  public static readonly CONFIG: Record<keyof AlgorithmParameters, ParameterConfig> = {
+    spatialRadiusPx: {
+      min: 10,
+      max: 150,
+      step: 5,
+      defaultValue: 40,
+      label: 'Rayon spatial',
+      unit: 'px',
+      algorithmType: 'IDT'
+    },
+    minDurationMs: {
+      min: 20,
+      max: 500,
+      step: 10,
+      defaultValue: 80,
+      label: 'Durée minimale',
+      unit: 'ms',
+      algorithmType: 'both'
+    },
+    velocityThresholdPxMs: {
+      min: 0.1,
+      max: 5.0,
+      step: 0.1,
+      defaultValue: 1.0,
+      label: 'Seuil de vélocité',
+      unit: 'px/ms',
+      algorithmType: 'IVT'
+    },
+    heatmapRadius: {
+      min: 5,
+      max: 150,
+      step: 5,
+      defaultValue: 30,
+      label: 'Rayon',
+      unit: 'px',
+      algorithmType: 'heatmap'
+    },
+    heatmapSigma: {
+      min: 1,
+      max: 50,
+      step: 1,
+      defaultValue: 7,
+      label: 'Sigma',
+      unit: 'px',
+      algorithmType: 'heatmap'
+    },
+    heatmapGamma: {
+      min: 0.1,
+      max: 2.0,
+      step: 0.1,
+      defaultValue: 0.3,
+      label: 'Gamma',
+      unit: '',
+      algorithmType: 'heatmap'
+    }
+  };
+
+  public static readonly PRESETS: Preset[] = [
+    {
+      name: 'standard',
+      displayName: 'Standard',
+      parameters: {
+        spatialRadiusPx: 40,
+        minDurationMs: 80,
+        velocityThresholdPxMs: 1.0,
+        heatmapRadius: 30,
+        heatmapSigma: 7,
+        heatmapGamma: 0.3
+      }
+    },
+    {
+      name: 'precision',
+      displayName: 'Précision élevée',
+      parameters: {
+        spatialRadiusPx: 25,
+        minDurationMs: 100,
+        velocityThresholdPxMs: 0.7,
+        heatmapRadius: 40,
+        heatmapSigma: 10,
+        heatmapGamma: 0.3
+      }
+    },
+    {
+      name: 'rapide',
+      displayName: 'Rapide',
+      parameters: {
+        spatialRadiusPx: 60,
+        minDurationMs: 50,
+        velocityThresholdPxMs: 1.5,
+        heatmapRadius: 20,
+        heatmapSigma: 5,
+        heatmapGamma: 0.3
+      }
+    }
+  ];
+
+  private constructor() {
+    this.listeners = new Set();
+
+    // Charger depuis localStorage ou utiliser les valeurs par défaut
+    const loaded = this.loadFromLocalStorage();
+    if (loaded) {
+      this.parameters = loaded;
+    } else {
+      this.parameters = this.getDefaultParameters();
+    }
+  }
+
+  public static getInstance(): ParametersManager {
+    if (!ParametersManager.instance) {
+      ParametersManager.instance = new ParametersManager();
+    }
+    return ParametersManager.instance;
+  }
+
+  private getDefaultParameters(): AlgorithmParameters {
+    return {
+      spatialRadiusPx: ParametersManager.CONFIG.spatialRadiusPx.defaultValue,
+      minDurationMs: ParametersManager.CONFIG.minDurationMs.defaultValue,
+      velocityThresholdPxMs: ParametersManager.CONFIG.velocityThresholdPxMs.defaultValue,
+      heatmapRadius: ParametersManager.CONFIG.heatmapRadius.defaultValue,
+      heatmapSigma: ParametersManager.CONFIG.heatmapSigma.defaultValue,
+      heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue
+    };
+  }
+
+  public get(key: keyof AlgorithmParameters): number {
+    return this.parameters[key];
+  }
+
+  public set(key: keyof AlgorithmParameters, value: number): void {
+    const config = ParametersManager.CONFIG[key];
+
+    // Clamper la valeur entre min et max
+    const clampedValue = Math.max(config.min, Math.min(config.max, value));
+
+    // Arrondir selon le step
+    const steppedValue = Math.round(clampedValue / config.step) * config.step;
+
+    // Éviter les arrondis flottants (ex: 0.1 * 3 = 0.30000000000000004)
+    const roundedValue = Math.round(steppedValue * 100) / 100;
+
+    this.parameters[key] = roundedValue;
+    this.saveToLocalStorage();
+    this.notifyListeners();
+  }
+
+  public getAll(): AlgorithmParameters {
+    return { ...this.parameters };
+  }
+
+  public loadPreset(name: PresetName): void {
+    const preset = ParametersManager.PRESETS.find(p => p.name === name);
+    if (!preset) {
+      console.warn(`Preset ${name} introuvable`);
+      return;
+    }
+
+    this.parameters = { ...preset.parameters };
+    this.saveToLocalStorage();
+    this.notifyListeners();
+  }
+
+  public reset(): void {
+    this.parameters = this.getDefaultParameters();
+    this.saveToLocalStorage();
+    this.notifyListeners();
+  }
+
+  public subscribe(callback: (params: AlgorithmParameters) => void): () => void {
+    this.listeners.add(callback);
+
+    // Retourner une fonction pour se désabonner
+    return () => {
+      this.listeners.delete(callback);
+    };
+  }
+
+  private notifyListeners(): void {
+    const params = this.getAll();
+    this.listeners.forEach(listener => {
+      try {
+        listener(params);
+      } catch (error) {
+        console.error('Erreur lors de la notification du listener:', error);
+      }
+    });
+  }
+
+  private saveToLocalStorage(): void {
+    try {
+      const json = JSON.stringify(this.parameters);
+      localStorage.setItem('eyetracking_params', json);
+    } catch (error) {
+      console.warn('Impossible de sauvegarder dans localStorage:', error);
+    }
+  }
+
+  private loadFromLocalStorage(): AlgorithmParameters | null {
+    try {
+      const stored = localStorage.getItem('eyetracking_params');
+      if (!stored) return null;
+
+      const parsed = JSON.parse(stored);
+
+      // Valider que toutes les clés sont présentes
+      const keys: (keyof AlgorithmParameters)[] = [
+        'spatialRadiusPx',
+        'minDurationMs',
+        'velocityThresholdPxMs',
+        'heatmapRadius',
+        'heatmapSigma',
+        'heatmapGamma'
+      ];
+
+      for (const key of keys) {
+        if (typeof parsed[key] !== 'number') {
+          console.warn('Paramètres localStorage invalides, utilisation des valeurs par défaut');
+          return null;
+        }
+      }
+
+      return parsed as AlgorithmParameters;
+    } catch (error) {
+      console.warn('Impossible de charger depuis localStorage:', error);
+      return null;
+    }
+  }
+}

@@ -1,0 +1,201 @@
+import {
+  ParametersManager,
+  type AlgorithmParameters,
+  type ParameterConfig
+} from "./parametersManager.js";
+
+export class ControlPanel {
+  private container: HTMLElement;
+  private paramsManager: ParametersManager;
+  private sliders: Map<keyof AlgorithmParameters, HTMLInputElement>;
+  private valueDisplays: Map<keyof AlgorithmParameters, HTMLSpanElement>;
+  private sidebar: HTMLElement | null;
+
+  constructor(containerId: string) {
+    const container = document.getElementById(containerId);
+    if (!container) {
+      throw new Error(`Élément ${containerId} introuvable`);
+    }
+    this.container = container;
+    this.paramsManager = ParametersManager.getInstance();
+    this.sliders = new Map();
+    this.valueDisplays = new Map();
+    this.sidebar = document.querySelector('.sidebar');
+
+    this.render();
+    this.attachEventListeners();
+    this.updateSliders();
+  }
+
+  private render(): void {
+    const html = `
+      <div class="control-panel">
+        <div class="control-panel-header">
+          <h3>Paramètres</h3>
+          <div class="control-panel-actions">
+            <select id="preset-select" class="preset-select">
+              <option value="">Choisir un preset...</option>
+              ${ParametersManager.PRESETS.map(preset =>
+                `<option value="${preset.name}">${preset.displayName}</option>`
+              ).join('')}
+            </select>
+            <button id="reset-params" class="reset-button" title="Réinitialiser aux valeurs par défaut">
+              Réinitialiser
+            </button>
+          </div>
+        </div>
+
+        <div class="control-section" data-algorithm="IDT">
+          <h4>I-DT (Dispersion-Threshold)</h4>
+          ${this.renderSlider('spatialRadiusPx')}
+          ${this.renderSlider('minDurationMs')}
+        </div>
+
+        <div class="control-section" data-algorithm="IVT">
+          <h4>I-VT (Velocity-Threshold)</h4>
+          ${this.renderSlider('velocityThresholdPxMs')}
+          <div class="shared-param-note">
+            Note: La durée minimale est partagée avec I-DT
+          </div>
+        </div>
+
+        <div class="control-section" data-algorithm="heatmap">
+          <h4>Heatmap</h4>
+          ${this.renderSlider('heatmapRadius')}
+          ${this.renderSlider('heatmapSigma')}
+          ${this.renderSlider('heatmapGamma')}
+        </div>
+      </div>
+    `;
+
+    this.container.innerHTML = html;
+  }
+
+  private renderSlider(key: keyof AlgorithmParameters): string {
+    const config = ParametersManager.CONFIG[key];
+    const currentValue = this.paramsManager.get(key);
+
+    return `
+      <div class="control-group">
+        <label for="slider-${key}">
+          <span class="param-label">${config.label}</span>
+          <span class="param-value-container">
+            <span class="param-value" id="value-${key}">${currentValue}</span>
+            <span class="param-unit">${config.unit}</span>
+          </span>
+        </label>
+        <input
+          type="range"
+          id="slider-${key}"
+          class="param-slider"
+          min="${config.min}"
+          max="${config.max}"
+          step="${config.step}"
+          value="${currentValue}"
+          data-param="${key}"
+          title="${config.label}: ${config.min}-${config.max} ${config.unit}"
+        />
+      </div>
+    `;
+  }
+
+  private attachEventListeners(): void {
+    // Event listeners pour les sliders
+    const keys: (keyof AlgorithmParameters)[] = [
+      'spatialRadiusPx',
+      'minDurationMs',
+      'velocityThresholdPxMs',
+      'heatmapRadius',
+      'heatmapSigma',
+      'heatmapGamma'
+    ];
+
+    keys.forEach(key => {
+      const slider = document.getElementById(`slider-${key}`) as HTMLInputElement;
+      const valueDisplay = document.getElementById(`value-${key}`) as HTMLSpanElement;
+
+      if (slider && valueDisplay) {
+        this.sliders.set(key, slider);
+        this.valueDisplays.set(key, valueDisplay);
+
+        // Mise à jour en temps réel lors du déplacement du slider
+        slider.addEventListener('input', () => {
+          const value = parseFloat(slider.value);
+          valueDisplay.textContent = value.toString();
+        });
+
+        // Déclencher le recalcul quand l'utilisateur relâche le slider
+        slider.addEventListener('change', () => {
+          const value = parseFloat(slider.value);
+          this.paramsManager.set(key, value);
+        });
+      }
+    });
+
+    // Event listener pour le bouton reset
+    const resetButton = document.getElementById('reset-params');
+    if (resetButton) {
+      resetButton.addEventListener('click', () => {
+        this.paramsManager.reset();
+        this.updateSliders();
+      });
+    }
+
+    // Event listener pour le select de presets
+    const presetSelect = document.getElementById('preset-select') as HTMLSelectElement;
+    if (presetSelect) {
+      presetSelect.addEventListener('change', () => {
+        const presetName = presetSelect.value;
+        if (presetName) {
+          this.paramsManager.loadPreset(presetName as any);
+          this.updateSliders();
+          // Réinitialiser le select après chargement
+          setTimeout(() => {
+            presetSelect.value = '';
+          }, 100);
+        }
+      });
+    }
+  }
+
+  public updateSliders(): void {
+    const params = this.paramsManager.getAll();
+
+    this.sliders.forEach((slider, key) => {
+      const value = params[key];
+      slider.value = value.toString();
+
+      const valueDisplay = this.valueDisplays.get(key);
+      if (valueDisplay) {
+        valueDisplay.textContent = value.toString();
+      }
+    });
+  }
+
+  public updateForAlgorithm(algorithm: 'IDT' | 'IVT'): void {
+    const sections = this.container.querySelectorAll('.control-section');
+
+    sections.forEach((section) => {
+      const sectionAlgo = section.getAttribute('data-algorithm');
+
+      // Les sections heatmap et both restent toujours actives
+      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both') {
+        section.classList.remove('disabled');
+        return;
+      }
+
+      // Activer/désactiver selon l'algorithme sélectionné
+      if (sectionAlgo === algorithm) {
+        section.classList.remove('disabled');
+      } else {
+        section.classList.add('disabled');
+      }
+    });
+  }
+
+  public toggle(): void {
+    if (this.sidebar) {
+      this.sidebar.classList.toggle('collapsed');
+    }
+  }
+}
