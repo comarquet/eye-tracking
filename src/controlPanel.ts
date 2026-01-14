@@ -25,6 +25,11 @@ export class ControlPanel {
     this.render();
     this.attachEventListeners();
     this.updateSliders();
+
+    // S'abonner aux changements de paramètres pour synchroniser les sliders
+    this.paramsManager.subscribe(() => {
+      this.updateSliders();
+    });
   }
 
   private render(): void {
@@ -45,18 +50,19 @@ export class ControlPanel {
           </div>
         </div>
 
+        <div class="control-section" data-algorithm="common">
+          <h4>Fixations</h4>
+          ${this.renderSlider('minDurationMs')}
+        </div>
+
         <div class="control-section" data-algorithm="IDT">
           <h4>I-DT (Dispersion-Threshold)</h4>
           ${this.renderSlider('spatialRadiusPx')}
-          ${this.renderSlider('minDurationMs')}
         </div>
 
         <div class="control-section" data-algorithm="IVT">
           <h4>I-VT (Velocity-Threshold)</h4>
           ${this.renderSlider('velocityThresholdPxMs')}
-          <div class="shared-param-note">
-            Note: La durée minimale est partagée avec I-DT
-          </div>
         </div>
 
         <div class="control-section" data-algorithm="heatmap">
@@ -102,8 +108,8 @@ export class ControlPanel {
   private attachEventListeners(): void {
     // Event listeners pour les sliders
     const keys: (keyof AlgorithmParameters)[] = [
-      'spatialRadiusPx',
       'minDurationMs',
+      'spatialRadiusPx',
       'velocityThresholdPxMs',
       'heatmapRadius',
       'heatmapSigma',
@@ -178,8 +184,8 @@ export class ControlPanel {
     sections.forEach((section) => {
       const sectionAlgo = section.getAttribute('data-algorithm');
 
-      // Les sections heatmap et both restent toujours actives
-      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both') {
+      // Les sections heatmap, common et both restent toujours actives
+      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common') {
         section.classList.remove('disabled');
         return;
       }

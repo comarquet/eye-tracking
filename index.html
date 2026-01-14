@@ -64,7 +64,7 @@
 
     .content-area {
       flex: 1;
-      padding: 20px;
+      padding: 70px 20px 20px 20px;
       min-width: 0;
       overflow-x: auto;
     }
@@ -355,6 +355,7 @@
       <div id="metrics-section" class="comparison">
         <h2>Métriques d'analyse</h2>
         <div id="metrics-display" class="comparison-metrics"></div>
+        <div id="fixation-histograms"></div>
       </div>
 
       <div class="viewer" id="viewer-fix">
@@ -369,7 +370,7 @@
         <canvas id="aoi-heat"></canvas>
       </div>
 
-      <div id="viewer-aoi-hist" style="margin-top: 20px;">
+      <div id="viewer-aoi-hist" style="margin-top: 20px; display: none;">
         <canvas id="aoi-histogram" width="900" height="250"></canvas>
       </div>
     </main>

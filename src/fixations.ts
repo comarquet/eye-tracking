@@ -40,7 +40,7 @@ export function computeFixationsIDT(
         if (cluster.length === 0) return;
         const startTime = cluster[0].t;
         const endTime = cluster[cluster.length - 1].t;
-        const duration = (endTime - startTime) * 1000; // Convertir en ms
+        const duration = endTime - startTime; // Déjà en ms
 
         if (duration >= minDurationMs) {
             const cx = sumX / cluster.length;
@@ -149,7 +149,7 @@ export function computeFixationsIVT(
         if (cluster.length === 0) return;
         const startTime = cluster[0].t;
         const endTime = cluster[cluster.length - 1].t;
-        const duration = (endTime - startTime) * 1000; // Convertir en ms
+        const duration = endTime - startTime; // Déjà en ms
 
         if (duration >= minDurationMs) {
             const cx = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length;
@@ -212,7 +212,7 @@ export function computeFixationStatistics(fixations: Fixation[]): FixationStatis
         };
     }
 
-    const durations = fixations.map(f => (f.endTime - f.startTime) * 1000); // Convertir en ms
+    const durations = fixations.map(f => (f.endTime - f.startTime)); // Déjà en ms
     const totalDuration = durations.reduce((sum, d) => sum + d, 0);
     const meanDuration = totalDuration / durations.length;
 
