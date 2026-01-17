@@ -202,6 +202,16 @@ export class ControlPanel {
   public toggle(): void {
     if (this.sidebar) {
       this.sidebar.classList.toggle('collapsed');
+      
+      const toggleButton = document.getElementById('toggle-panel');
+      if (toggleButton) {
+        // Quand sidebar n'est PAS collapsed (ouvert), le bouton doit être en position "panel-open"
+        if (this.sidebar.classList.contains('collapsed')) {
+          toggleButton.classList.remove('panel-open');
+        } else {
+          toggleButton.classList.add('panel-open');
+        }
+      }
     }
   }
 }

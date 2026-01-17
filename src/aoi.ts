@@ -77,8 +77,9 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
         }
 
         const img = document.getElementById(imageIds[i]) as HTMLImageElement;
-        const scaleX = canvas.width / 900;
-        const scaleY = canvas.height / 600;
+        // Calculer le scale basé sur les dimensions naturelles de l'image
+        const scaleX = canvas.width / img.naturalWidth;
+        const scaleY = canvas.height / img.naturalHeight;
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
         ctx.lineWidth = 2;

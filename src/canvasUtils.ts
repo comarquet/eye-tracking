@@ -52,9 +52,14 @@ export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation
         return;
     }
 
+    const img = document.getElementById("stimulus-heat") as HTMLImageElement;
+    // Calculer le scale basé sur les dimensions naturelles de l'image
+    const scaleX = canvas.width / img.naturalWidth;
+    const scaleY = canvas.height / img.naturalHeight;
+
     if (points.length < 3) return;
 
-    const simplePoints: Point[] = points.map(p => ({ x: p.x, y: p.y }));
+    const simplePoints: Point[] = points.map(p => ({ x: p.x * scaleX, y: p.y * scaleY }));
     const hull = grahamScan(simplePoints);
 
     if (hull.length < 3) return;
@@ -75,8 +80,8 @@ export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation
     // Calculer le centre de gravité basé sur les fixations (pondéré par la durée)
     if (fixations.length > 0) {
         const totalDuration = fixations.reduce((sum, f) => sum + (f.endTime - f.startTime), 0);
-        const cogX = fixations.reduce((sum, f) => sum + f.x * (f.endTime - f.startTime), 0) / totalDuration;
-        const cogY = fixations.reduce((sum, f) => sum + f.y * (f.endTime - f.startTime), 0) / totalDuration;
+        const cogX = fixations.reduce((sum, f) => sum + f.x * scaleX * (f.endTime - f.startTime), 0) / totalDuration;
+        const cogY = fixations.reduce((sum, f) => sum + f.y * scaleY * (f.endTime - f.startTime), 0) / totalDuration;
 
         // Dessiner le centre de gravité
         ctx.beginPath();
@@ -106,9 +111,14 @@ export function drawConvexHullForFixations(fixations: Fixation[]): void {
         return;
     }
 
+    const img = document.getElementById("stimulus-fix") as HTMLImageElement;
+    // Calculer le scale basé sur les dimensions naturelles de l'image
+    const scaleX = canvas.width / img.naturalWidth;
+    const scaleY = canvas.height / img.naturalHeight;
+
     if (fixations.length < 3) return;
 
-    const points: Point[] = fixations.map(f => ({ x: f.x, y: f.y }));
+    const points: Point[] = fixations.map(f => ({ x: f.x * scaleX, y: f.y * scaleY }));
     const hull = grahamScan(points);
 
     if (hull.length < 3) return;
@@ -128,8 +138,8 @@ export function drawConvexHullForFixations(fixations: Fixation[]): void {
 
     // Calculer le centre de gravité (pondéré par la durée)
     const totalDuration = fixations.reduce((sum, f) => sum + (f.endTime - f.startTime), 0);
-    const cogX = fixations.reduce((sum, f) => sum + f.x * (f.endTime - f.startTime), 0) / totalDuration;
-    const cogY = fixations.reduce((sum, f) => sum + f.y * (f.endTime - f.startTime), 0) / totalDuration;
+    const cogX = fixations.reduce((sum, f) => sum + f.x * scaleX * (f.endTime - f.startTime), 0) / totalDuration;
+    const cogY = fixations.reduce((sum, f) => sum + f.y * scaleY * (f.endTime - f.startTime), 0) / totalDuration;
 
     // Dessiner le centre de gravité
     ctx.beginPath();

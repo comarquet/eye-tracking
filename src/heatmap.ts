@@ -110,10 +110,22 @@ export function renderHeatmap(points: GazePoint[], radius: number, sigma: number
         return;
     }
 
+    const img = document.getElementById("stimulus-heat") as HTMLImageElement;
+    // Calculer le scale basé sur les dimensions naturelles de l'image
+    const scaleX = canvas.width / img.naturalWidth;
+    const scaleY = canvas.height / img.naturalHeight;
+
+    // Appliquer le scale aux points avant de calculer la heatmap
+    const scaledPoints = points.map(p => ({
+        ...p,
+        x: p.x * scaleX,
+        y: p.y * scaleY
+    }));
+
     const { width, height } = canvas;
 
     const density = computeDensityMap(
-        points,
+        scaledPoints,
         width,
         height,
         radius,

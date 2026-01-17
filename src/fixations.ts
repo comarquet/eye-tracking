@@ -91,6 +91,11 @@ export function drawFixations(fixations: Fixation[]): void {
         return;
     }
 
+    const img = document.getElementById("stimulus-fix") as HTMLImageElement;
+    // Calculer le scale basé sur les dimensions naturelles de l'image
+    const scaleX = canvas.width / img.naturalWidth;
+    const scaleY = canvas.height / img.naturalHeight;
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.lineWidth = 2;
     ctx.font = "16px sans-serif";
@@ -104,24 +109,29 @@ export function drawFixations(fixations: Fixation[]): void {
         const baseRadius = 10;
         const radius = baseRadius + duration / 50;
 
+        const scaledX = f.x * scaleX;
+        const scaledY = f.y * scaleY;
+
         if (i > 0) {
             const prev = fixations[i - 1];
+            const prevScaledX = prev.x * scaleX;
+            const prevScaledY = prev.y * scaleY;
             ctx.beginPath();
-            ctx.moveTo(prev.x, prev.y);
-            ctx.lineTo(f.x, f.y);
+            ctx.moveTo(prevScaledX, prevScaledY);
+            ctx.lineTo(scaledX, scaledY);
             ctx.strokeStyle = "rgba(255, 200, 0, 0.9)";
             ctx.stroke();
         }
 
         ctx.beginPath();
-        ctx.arc(f.x, f.y, radius, 0, Math.PI * 2);
+        ctx.arc(scaledX, scaledY, radius, 0, Math.PI * 2);
         ctx.fillStyle = "rgba(255, 165, 0, 0.7)";
         ctx.fill();
         ctx.strokeStyle = "rgba(255, 140, 0, 1)";
         ctx.stroke();
 
         ctx.fillStyle = "#000";
-        ctx.fillText(String(f.index), f.x, f.y);
+        ctx.fillText(String(f.index), scaledX, scaledY);
     }
 }
 
