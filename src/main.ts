@@ -176,7 +176,7 @@ function displayMetrics(data: any) {
     predefinedAoiMetricsHTML = `
       <div style="grid-column: 1 / -1;">
         <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #28a745; padding-top: 20px;">
-          Métriques AOI Prédéterminées
+          Métriques AOI prédéterminées
         </h3>
         <div style="overflow-x: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
@@ -228,7 +228,7 @@ function displayMetrics(data: any) {
     autoAoiMetricsHTML = `
       <div style="grid-column: 1 / -1;">
         <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #007bff; padding-top: 20px;">
-          Métriques AOI Automatiques (${autoAOIs.length} détectées)
+          Métriques AOI automatiques (${autoAOIs.length} détectée${autoAOIs.length > 1 ? 's' : ''})
         </h3>
         <div style="overflow-x: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
@@ -294,7 +294,7 @@ function displayMetrics(data: any) {
   metricsContainer.innerHTML = `
     <div style="grid-column: 1 / -1;">
       <h3 style="margin-top: 0; margin-bottom: 15px; border-bottom: 2px solid #333; padding-bottom: 10px;">
-        Métriques Générales
+        Métriques générales
       </h3>
     </div>
     <div class="metric-card">
