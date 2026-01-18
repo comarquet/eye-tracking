@@ -4,6 +4,7 @@ import { renderHeatmap } from "./heatmap.js";
 import {
   computeFixationsIDT,
   computeFixationsIVT,
+  computeFixationsHMM,
   drawFixations,
   computeFixationStatistics,
   computeFirstFixation,
@@ -12,6 +13,7 @@ import {
 } from "./fixations.js";
 import { drawPolygonAOIs, computePolygonAOITimes, drawAOIHistogram } from "./aoi.js";
 import { POLYGON_AOIS_MAP } from "./config.js";
+import { detectAutoAOIs, drawAutoAOIs } from "./clustering.js";
 import {
   computeSaccades,
   computeScanpathMetrics,
@@ -49,6 +51,8 @@ async function processImage(imageId: string) {
     let fixations;
     if (algorithm === "IVT") {
       fixations = computeFixationsIVT(points, params.velocityThresholdPxMs, params.minDurationMs);
+    } else if (algorithm === "HMM") {
+      fixations = computeFixationsHMM(points, params.hmmInitialVelocity, params.minDurationMs, params.hmmIterations);
     } else {
       fixations = computeFixationsIDT(points, params.spatialRadiusPx, params.minDurationMs);
     }
@@ -58,8 +62,22 @@ async function processImage(imageId: string) {
     drawConvexHullForFixations(fixations);
 
     const POLYGON_AOIS = POLYGON_AOIS_MAP[imageId] || [];
-    
+
     drawPolygonAOIs(POLYGON_AOIS);
+
+    // Détection automatique des AOI si activée
+    let autoAOIs: ReturnType<typeof detectAutoAOIs> = [];
+    if (params.autoAoiEnabled) {
+      autoAOIs = detectAutoAOIs(
+        fixations,
+        params.dbscanEpsilon,
+        params.dbscanMinPoints,
+        params.aoiPadding
+      );
+      // Dessiner sur les deux canvas (fixations et heatmap)
+      drawAutoAOIs(autoAOIs, "aoi-fix", "stimulus-fix");
+      drawAutoAOIs(autoAOIs, "aoi-heat", "stimulus-heat");
+    }
 
     const aoiTimes = computePolygonAOITimes(fixations, POLYGON_AOIS);
 
@@ -89,7 +107,8 @@ async function processImage(imageId: string) {
       fixCount,
       aoiTimes,
       totalFixationTime,
-      fixations
+      fixations,
+      autoAOIs
     });
   } catch (err) {
     console.error("Erreur lors du traitement de l'image:", err);
@@ -100,7 +119,7 @@ function displayMetrics(data: any) {
   const metricsContainer = document.getElementById("metrics-display");
   if (!metricsContainer) return;
 
-  const { saccades, fixStats, scanpathMetrics, spatialDist, firstFix, ttff, fixCount, aoiTimes, totalFixationTime, fixations } = data;
+  const { saccades, fixStats, scanpathMetrics, spatialDist, firstFix, ttff, fixCount, aoiTimes, totalFixationTime, fixations, autoAOIs } = data;
 
   const avgSaccadeDist = saccades.length > 0 
     ? (saccades.reduce((s: number, a: any) => s + a.distance, 0) / saccades.length).toFixed(2)
@@ -227,6 +246,22 @@ function displayMetrics(data: any) {
     ${aoiTimesHTML}
     ${ttffHTML}
     ${fixCountHTML}
+    ${autoAOIs && autoAOIs.length > 0 ? `
+      <div style="grid-column: 1 / -1;">
+        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px dashed #007bff; padding-top: 20px;">
+          AOI Automatiques (${autoAOIs.length} détectées)
+        </h3>
+      </div>
+      ${autoAOIs.map((aoi: any) => `
+        <div class="metric-card" style="border-left: 4px solid rgba(255, 99, 132, 0.9);">
+          <h3>${aoi.id}</h3>
+          <div class="value">${aoi.fixationCount} fix</div>
+          <div style="font-size: 12px; color: #666; margin-top: 5px;">
+            ${(aoi.totalDuration / 1000).toFixed(2)}s total
+          </div>
+        </div>
+      `).join('')}
+    ` : ''}
     ${fixationsTableHTML}
   `;
   
@@ -634,7 +669,7 @@ async function main() {
   });
 
   algorithmSelect.addEventListener("change", async () => {
-    const algorithm = algorithmSelect.value as 'IDT' | 'IVT';
+    const algorithm = algorithmSelect.value as 'IDT' | 'IVT' | 'HMM';
     controlPanel.updateForAlgorithm(algorithm);
 
     const imageId = imageSelect.value;
@@ -642,7 +677,7 @@ async function main() {
   });
 
   // Initialisation
-  const initialAlgorithm = algorithmSelect.value as 'IDT' | 'IVT';
+  const initialAlgorithm = algorithmSelect.value as 'IDT' | 'IVT' | 'HMM';
   controlPanel.updateForAlgorithm(initialAlgorithm);
 
   const initialImage = imageSelect.value;

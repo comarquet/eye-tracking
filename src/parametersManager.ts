@@ -2,9 +2,15 @@ export interface AlgorithmParameters {
   spatialRadiusPx: number;
   minDurationMs: number;
   velocityThresholdPxMs: number;
+  hmmInitialVelocity: number;
+  hmmIterations: number;
   heatmapRadius: number;
   heatmapSigma: number;
   heatmapGamma: number;
+  autoAoiEnabled: number; // 0 = désactivé, 1 = activé
+  dbscanEpsilon: number;
+  dbscanMinPoints: number;
+  aoiPadding: number;
 }
 
 export interface ParameterConfig {
@@ -14,7 +20,7 @@ export interface ParameterConfig {
   defaultValue: number;
   label: string;
   unit: string;
-  algorithmType: 'IDT' | 'IVT' | 'both' | 'heatmap';
+  algorithmType: 'IDT' | 'IVT' | 'HMM' | 'both' | 'heatmap' | 'autoAOI';
 }
 
 export type PresetName = 'standard' | 'precision' | 'rapide';
@@ -58,6 +64,24 @@ export class ParametersManager {
       unit: 'px/ms',
       algorithmType: 'IVT'
     },
+    hmmInitialVelocity: {
+      min: 0.1,
+      max: 5.0,
+      step: 0.1,
+      defaultValue: 1.0,
+      label: 'Vélocité initiale',
+      unit: 'px/ms',
+      algorithmType: 'HMM'
+    },
+    hmmIterations: {
+      min: 1,
+      max: 50,
+      step: 1,
+      defaultValue: 10,
+      label: 'Itérations EM',
+      unit: '',
+      algorithmType: 'HMM'
+    },
     heatmapRadius: {
       min: 5,
       max: 150,
@@ -84,6 +108,42 @@ export class ParametersManager {
       label: 'Gamma',
       unit: '',
       algorithmType: 'heatmap'
+    },
+    autoAoiEnabled: {
+      min: 0,
+      max: 1,
+      step: 1,
+      defaultValue: 0,
+      label: 'Détection auto AOI',
+      unit: '',
+      algorithmType: 'autoAOI'
+    },
+    dbscanEpsilon: {
+      min: 20,
+      max: 300,
+      step: 10,
+      defaultValue: 100,
+      label: 'Rayon de voisinage',
+      unit: 'px',
+      algorithmType: 'autoAOI'
+    },
+    dbscanMinPoints: {
+      min: 2,
+      max: 10,
+      step: 1,
+      defaultValue: 3,
+      label: 'Fixations min.',
+      unit: '',
+      algorithmType: 'autoAOI'
+    },
+    aoiPadding: {
+      min: 0,
+      max: 100,
+      step: 5,
+      defaultValue: 20,
+      label: 'Marge',
+      unit: 'px',
+      algorithmType: 'autoAOI'
     }
   };
 
@@ -95,9 +155,15 @@ export class ParametersManager {
         spatialRadiusPx: 40,
         minDurationMs: 80,
         velocityThresholdPxMs: 1.0,
+        hmmInitialVelocity: 1.0,
+        hmmIterations: 10,
         heatmapRadius: 30,
         heatmapSigma: 7,
-        heatmapGamma: 0.3
+        heatmapGamma: 0.3,
+        autoAoiEnabled: 0,
+        dbscanEpsilon: 100,
+        dbscanMinPoints: 3,
+        aoiPadding: 20
       }
     },
     {
@@ -107,9 +173,15 @@ export class ParametersManager {
         spatialRadiusPx: 25,
         minDurationMs: 100,
         velocityThresholdPxMs: 0.7,
+        hmmInitialVelocity: 0.7,
+        hmmIterations: 20,
         heatmapRadius: 40,
         heatmapSigma: 10,
-        heatmapGamma: 0.3
+        heatmapGamma: 0.3,
+        autoAoiEnabled: 0,
+        dbscanEpsilon: 80,
+        dbscanMinPoints: 4,
+        aoiPadding: 15
       }
     },
     {
@@ -119,9 +191,15 @@ export class ParametersManager {
         spatialRadiusPx: 60,
         minDurationMs: 50,
         velocityThresholdPxMs: 1.5,
+        hmmInitialVelocity: 1.5,
+        hmmIterations: 5,
         heatmapRadius: 20,
         heatmapSigma: 5,
-        heatmapGamma: 0.3
+        heatmapGamma: 0.3,
+        autoAoiEnabled: 0,
+        dbscanEpsilon: 120,
+        dbscanMinPoints: 2,
+        aoiPadding: 25
       }
     }
   ];
@@ -150,9 +228,15 @@ export class ParametersManager {
       spatialRadiusPx: ParametersManager.CONFIG.spatialRadiusPx.defaultValue,
       minDurationMs: ParametersManager.CONFIG.minDurationMs.defaultValue,
       velocityThresholdPxMs: ParametersManager.CONFIG.velocityThresholdPxMs.defaultValue,
+      hmmInitialVelocity: ParametersManager.CONFIG.hmmInitialVelocity.defaultValue,
+      hmmIterations: ParametersManager.CONFIG.hmmIterations.defaultValue,
       heatmapRadius: ParametersManager.CONFIG.heatmapRadius.defaultValue,
       heatmapSigma: ParametersManager.CONFIG.heatmapSigma.defaultValue,
-      heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue
+      heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue,
+      autoAoiEnabled: ParametersManager.CONFIG.autoAoiEnabled.defaultValue,
+      dbscanEpsilon: ParametersManager.CONFIG.dbscanEpsilon.defaultValue,
+      dbscanMinPoints: ParametersManager.CONFIG.dbscanMinPoints.defaultValue,
+      aoiPadding: ParametersManager.CONFIG.aoiPadding.defaultValue
     };
   }
 
@@ -240,9 +324,15 @@ export class ParametersManager {
         'spatialRadiusPx',
         'minDurationMs',
         'velocityThresholdPxMs',
+        'hmmInitialVelocity',
+        'hmmIterations',
         'heatmapRadius',
         'heatmapSigma',
-        'heatmapGamma'
+        'heatmapGamma',
+        'autoAoiEnabled',
+        'dbscanEpsilon',
+        'dbscanMinPoints',
+        'aoiPadding'
       ];
 
       for (const key of keys) {

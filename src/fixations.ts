@@ -21,6 +21,10 @@ export type FirstFixationMetrics = {
     latency: number;
 };
 
+// ============================================================================
+// ALGORITHME I-DT
+// ============================================================================
+
 export function computeFixationsIDT(
     points: GazePoint[],
     spatialRadiusPx: number,
@@ -83,66 +87,10 @@ export function computeFixationsIDT(
     return fixations;
 }
 
-export function drawFixations(fixations: Fixation[]): void {
-    const canvas = setupCanvas("stimulus-fix", "fixations");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D du canvas fixations");
-        return;
-    }
+// ============================================================================
+// ALGORITHME I-VT
+// ============================================================================
 
-    const img = document.getElementById("stimulus-fix") as HTMLImageElement;
-    // Calculer le scale basé sur les dimensions naturelles de l'image
-    const scaleX = canvas.width / img.naturalWidth;
-    const scaleY = canvas.height / img.naturalHeight;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-    ctx.lineWidth = 2;
-    ctx.font = "16px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    for (let i = 0; i < fixations.length; i++) {
-        const f = fixations[i];
-
-        const duration = f.endTime - f.startTime;
-        const baseRadius = 10;
-        const radius = baseRadius + duration / 50;
-
-        const scaledX = f.x * scaleX;
-        const scaledY = f.y * scaleY;
-
-        if (i > 0) {
-            const prev = fixations[i - 1];
-            const prevScaledX = prev.x * scaleX;
-            const prevScaledY = prev.y * scaleY;
-            ctx.beginPath();
-            ctx.moveTo(prevScaledX, prevScaledY);
-            ctx.lineTo(scaledX, scaledY);
-            ctx.strokeStyle = "rgba(255, 200, 0, 0.9)";
-            ctx.stroke();
-        }
-
-        ctx.beginPath();
-        ctx.arc(scaledX, scaledY, radius, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 165, 0, 0.7)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255, 140, 0, 1)";
-        ctx.stroke();
-
-        ctx.fillStyle = "#000";
-        ctx.fillText(String(f.index), scaledX, scaledY);
-    }
-}
-
-/**
- * Détecte les fixations avec l'algorithme I-VT (Velocity-Threshold)
- * Alternative à l'algorithme I-DT
- *
- * @param points Points de regard triés par temps
- * @param velocityThreshold Seuil de vélocité en px/ms (ex: 0.03 pour 30 px/s)
- * @param minDurationMs Durée minimale d'une fixation en ms
- */
 export function computeFixationsIVT(
     points: GazePoint[],
     velocityThreshold: number = 0.03,
@@ -195,6 +143,373 @@ export function computeFixationsIVT(
         } else {
             flushCluster();
             cluster.push(p);
+        }
+    }
+
+    flushCluster();
+    return fixations;
+}
+
+// ============================================================================
+// ALGORITHME HMM
+// ============================================================================
+
+/**
+ * Modèle HMM à 2 états pour la classification fixation/saccade
+ * État 0 = Fixation, État 1 = Saccade
+ */
+type HMMModel = {
+    // Probabilités initiales [P(Fixation), P(Saccade)]
+    pi: [number, number];
+    // Matrice de transition [état_from][état_to]
+    A: [[number, number], [number, number]];
+    // Paramètres des distributions gaussiennes pour les émissions
+    // [mean, variance] pour chaque état
+    emissions: [[number, number], [number, number]];
+};
+
+/**
+ * Calcule la densité de probabilité gaussienne
+ */
+function gaussianPdf(x: number, mean: number, variance: number): number {
+    if (variance <= 0) variance = 0.0001;
+    const diff = x - mean;
+    return Math.exp(-0.5 * (diff * diff) / variance) / Math.sqrt(2 * Math.PI * variance);
+}
+
+/**
+ * Initialise le modèle HMM avec des valeurs basées sur le seuil de vélocité
+ */
+function initializeHMM(velocities: number[], initialThreshold: number): HMMModel {
+    // Séparer les vélocités en deux groupes basé sur le seuil initial
+    const lowVelocities = velocities.filter(v => v <= initialThreshold);
+    const highVelocities = velocities.filter(v => v > initialThreshold);
+
+    // Calculer les moyennes et variances pour chaque groupe
+    const computeStats = (arr: number[]): [number, number] => {
+        if (arr.length === 0) return [0, 1];
+        const mean = arr.reduce((s, v) => s + v, 0) / arr.length;
+        const variance = arr.reduce((s, v) => s + (v - mean) ** 2, 0) / arr.length || 0.01;
+        return [mean, Math.max(variance, 0.01)];
+    };
+
+    const [fixMean, fixVar] = computeStats(lowVelocities.length > 0 ? lowVelocities : [initialThreshold / 2]);
+    const [sacMean, sacVar] = computeStats(highVelocities.length > 0 ? highVelocities : [initialThreshold * 2]);
+
+    return {
+        // Probabilités initiales: plus probable de commencer par une fixation
+        pi: [0.7, 0.3],
+        // Matrice de transition: tendance à rester dans le même état
+        A: [
+            [0.9, 0.1],  // De Fixation: 90% reste, 10% vers Saccade
+            [0.4, 0.6]   // De Saccade: 40% vers Fixation, 60% reste
+        ],
+        emissions: [
+            [fixMean, fixVar],   // Fixation: basse vélocité
+            [sacMean, sacVar]    // Saccade: haute vélocité
+        ]
+    };
+}
+
+/**
+ * Algorithme Forward pour calculer les probabilités α
+ * α[t][i] = P(O1...Ot, qt=i | λ)
+ */
+function forward(observations: number[], model: HMMModel): number[][] {
+    const T = observations.length;
+    const alpha: number[][] = Array.from({ length: T }, () => [0, 0]);
+
+    // Initialisation
+    for (let i = 0; i < 2; i++) {
+        alpha[0][i] = model.pi[i] * gaussianPdf(observations[0], model.emissions[i][0], model.emissions[i][1]);
+    }
+
+    // Normalisation pour éviter les underflows
+    let sum = alpha[0][0] + alpha[0][1];
+    if (sum > 0) {
+        alpha[0][0] /= sum;
+        alpha[0][1] /= sum;
+    }
+
+    // Récursion
+    for (let t = 1; t < T; t++) {
+        for (let j = 0; j < 2; j++) {
+            let acc = 0;
+            for (let i = 0; i < 2; i++) {
+                acc += alpha[t - 1][i] * model.A[i][j];
+            }
+            alpha[t][j] = acc * gaussianPdf(observations[t], model.emissions[j][0], model.emissions[j][1]);
+        }
+
+        // Normalisation
+        sum = alpha[t][0] + alpha[t][1];
+        if (sum > 0) {
+            alpha[t][0] /= sum;
+            alpha[t][1] /= sum;
+        }
+    }
+
+    return alpha;
+}
+
+/**
+ * Algorithme Backward pour calculer les probabilités β
+ * β[t][i] = P(Ot+1...OT | qt=i, λ)
+ */
+function backward(observations: number[], model: HMMModel): number[][] {
+    const T = observations.length;
+    const beta: number[][] = Array.from({ length: T }, () => [0, 0]);
+
+    // Initialisation
+    beta[T - 1][0] = 1;
+    beta[T - 1][1] = 1;
+
+    // Récursion
+    for (let t = T - 2; t >= 0; t--) {
+        for (let i = 0; i < 2; i++) {
+            let acc = 0;
+            for (let j = 0; j < 2; j++) {
+                acc += model.A[i][j] * gaussianPdf(observations[t + 1], model.emissions[j][0], model.emissions[j][1]) * beta[t + 1][j];
+            }
+            beta[t][i] = acc;
+        }
+
+        // Normalisation
+        const sum = beta[t][0] + beta[t][1];
+        if (sum > 0) {
+            beta[t][0] /= sum;
+            beta[t][1] /= sum;
+        }
+    }
+
+    return beta;
+}
+
+/**
+ * Algorithme Baum-Welch pour l'apprentissage des paramètres du HMM
+ */
+function baumWelch(observations: number[], model: HMMModel, iterations: number = 10): HMMModel {
+    const T = observations.length;
+    if (T < 2) return model;
+
+    let currentModel = { ...model };
+
+    for (let iter = 0; iter < iterations; iter++) {
+        const alpha = forward(observations, currentModel);
+        const beta = backward(observations, currentModel);
+
+        // Calculer γ[t][i] = P(qt=i | O, λ)
+        const gamma: number[][] = Array.from({ length: T }, () => [0, 0]);
+        for (let t = 0; t < T; t++) {
+            const sum = alpha[t][0] * beta[t][0] + alpha[t][1] * beta[t][1];
+            if (sum > 0) {
+                gamma[t][0] = (alpha[t][0] * beta[t][0]) / sum;
+                gamma[t][1] = (alpha[t][1] * beta[t][1]) / sum;
+            } else {
+                gamma[t][0] = 0.5;
+                gamma[t][1] = 0.5;
+            }
+        }
+
+        // Calculer ξ[t][i][j] = P(qt=i, qt+1=j | O, λ)
+        const xi: number[][][] = Array.from({ length: T - 1 }, () => [[0, 0], [0, 0]]);
+        for (let t = 0; t < T - 1; t++) {
+            let denom = 0;
+            for (let i = 0; i < 2; i++) {
+                for (let j = 0; j < 2; j++) {
+                    denom += alpha[t][i] * currentModel.A[i][j] *
+                        gaussianPdf(observations[t + 1], currentModel.emissions[j][0], currentModel.emissions[j][1]) *
+                        beta[t + 1][j];
+                }
+            }
+
+            for (let i = 0; i < 2; i++) {
+                for (let j = 0; j < 2; j++) {
+                    if (denom > 0) {
+                        xi[t][i][j] = (alpha[t][i] * currentModel.A[i][j] *
+                            gaussianPdf(observations[t + 1], currentModel.emissions[j][0], currentModel.emissions[j][1]) *
+                            beta[t + 1][j]) / denom;
+                    } else {
+                        xi[t][i][j] = 0.25;
+                    }
+                }
+            }
+        }
+
+        // Mettre à jour les paramètres
+        // Probabilités initiales
+        const newPi: [number, number] = [gamma[0][0], gamma[0][1]];
+
+        // Matrice de transition
+        const newA: [[number, number], [number, number]] = [[0, 0], [0, 0]];
+        for (let i = 0; i < 2; i++) {
+            let gammaSum = 0;
+            for (let t = 0; t < T - 1; t++) {
+                gammaSum += gamma[t][i];
+            }
+            for (let j = 0; j < 2; j++) {
+                let xiSum = 0;
+                for (let t = 0; t < T - 1; t++) {
+                    xiSum += xi[t][i][j];
+                }
+                newA[i][j] = gammaSum > 0 ? xiSum / gammaSum : 0.5;
+            }
+        }
+
+        // Paramètres d'émission (moyenne et variance des gaussiennes)
+        const newEmissions: [[number, number], [number, number]] = [[0, 0], [0, 0]];
+        for (let i = 0; i < 2; i++) {
+            let gammaSum = 0;
+            let weightedSum = 0;
+            for (let t = 0; t < T; t++) {
+                gammaSum += gamma[t][i];
+                weightedSum += gamma[t][i] * observations[t];
+            }
+            const mean = gammaSum > 0 ? weightedSum / gammaSum : currentModel.emissions[i][0];
+
+            let varianceSum = 0;
+            for (let t = 0; t < T; t++) {
+                varianceSum += gamma[t][i] * (observations[t] - mean) ** 2;
+            }
+            const variance = gammaSum > 0 ? Math.max(varianceSum / gammaSum, 0.01) : currentModel.emissions[i][1];
+
+            newEmissions[i] = [mean, variance];
+        }
+
+        currentModel = {
+            pi: newPi,
+            A: newA,
+            emissions: newEmissions
+        };
+    }
+
+    return currentModel;
+}
+
+/**
+ * Algorithme de Viterbi pour trouver la séquence d'états la plus probable
+ * Retourne un tableau de 0 (Fixation) ou 1 (Saccade) pour chaque observation
+ */
+function viterbi(observations: number[], model: HMMModel): number[] {
+    const T = observations.length;
+    if (T === 0) return [];
+
+    // δ[t][i] = max P(q1...qt-1, qt=i, O1...Ot | λ)
+    const delta: number[][] = Array.from({ length: T }, () => [0, 0]);
+    // ψ[t][i] = argmax pour backtracking
+    const psi: number[][] = Array.from({ length: T }, () => [0, 0]);
+
+    // Initialisation (en log pour éviter les underflows)
+    for (let i = 0; i < 2; i++) {
+        const prob = model.pi[i] * gaussianPdf(observations[0], model.emissions[i][0], model.emissions[i][1]);
+        delta[0][i] = prob > 0 ? Math.log(prob) : -Infinity;
+        psi[0][i] = 0;
+    }
+
+    // Récursion
+    for (let t = 1; t < T; t++) {
+        for (let j = 0; j < 2; j++) {
+            let maxVal = -Infinity;
+            let maxIdx = 0;
+
+            for (let i = 0; i < 2; i++) {
+                const val = delta[t - 1][i] + Math.log(model.A[i][j] + 1e-10);
+                if (val > maxVal) {
+                    maxVal = val;
+                    maxIdx = i;
+                }
+            }
+
+            const emissionProb = gaussianPdf(observations[t], model.emissions[j][0], model.emissions[j][1]);
+            delta[t][j] = maxVal + (emissionProb > 0 ? Math.log(emissionProb) : -Infinity);
+            psi[t][j] = maxIdx;
+        }
+    }
+
+    // Backtracking
+    const states: number[] = new Array(T);
+    states[T - 1] = delta[T - 1][0] > delta[T - 1][1] ? 0 : 1;
+
+    for (let t = T - 2; t >= 0; t--) {
+        states[t] = psi[t + 1][states[t + 1]];
+    }
+
+    return states;
+}
+
+/**
+ * Détecte les fixations avec l'algorithme HMM (Hidden Markov Model)
+ * Utilise un modèle à 2 états (Fixation/Saccade) avec émissions gaussiennes
+ *
+ * @param points Points de regard
+ * @param initialVelocityThreshold Seuil initial de vélocité pour initialiser le HMM (px/ms)
+ * @param minDurationMs Durée minimale d'une fixation en ms
+ * @param emIterations Nombre d'itérations Baum-Welch pour l'apprentissage
+ */
+export function computeFixationsHMM(
+    points: GazePoint[],
+    initialVelocityThreshold: number = 1.0,
+    minDurationMs: number = 80,
+    emIterations: number = 10
+): Fixation[] {
+    if (points.length < 3) return [];
+
+    const sorted = [...points].sort((a, b) => a.t - b.t);
+
+    // Calculer les vélocités entre points consécutifs
+    const velocities: number[] = [];
+    for (let i = 1; i < sorted.length; i++) {
+        const prev = sorted[i - 1];
+        const curr = sorted[i];
+        const dx = curr.x - prev.x;
+        const dy = curr.y - prev.y;
+        const dt = curr.t - prev.t;
+        const velocity = dt > 0 ? Math.sqrt(dx * dx + dy * dy) / dt : 0;
+        velocities.push(velocity);
+    }
+
+    // Initialiser et entraîner le modèle HMM
+    let model = initializeHMM(velocities, initialVelocityThreshold);
+    model = baumWelch(velocities, model, emIterations);
+
+    // Classifier avec Viterbi
+    const states = viterbi(velocities, model);
+
+    // Convertir les états en fixations
+    // Note: states[i] correspond à la transition entre sorted[i] et sorted[i+1]
+    // On considère qu'un point fait partie d'une fixation si son état sortant est 0 (Fixation)
+    const fixations: Fixation[] = [];
+    let cluster: GazePoint[] = [];
+    let index = 1;
+
+    const flushCluster = () => {
+        if (cluster.length === 0) return;
+        const startTime = cluster[0].t;
+        const endTime = cluster[cluster.length - 1].t;
+        const duration = endTime - startTime;
+
+        if (duration >= minDurationMs) {
+            const cx = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length;
+            const cy = cluster.reduce((sum, p) => sum + p.y, 0) / cluster.length;
+            fixations.push({ x: cx, y: cy, startTime, endTime, index: index++ });
+        }
+
+        cluster = [];
+    };
+
+    for (let i = 0; i < states.length; i++) {
+        const state = states[i];
+        const point = sorted[i + 1]; // Le point correspondant à cette transition
+
+        if (state === 0) {
+            // Fixation
+            if (cluster.length === 0) {
+                cluster.push(sorted[i]); // Ajouter le point précédent aussi
+            }
+            cluster.push(point);
+        } else {
+            // Saccade
+            flushCluster();
         }
     }
 
@@ -379,4 +694,56 @@ function pointInPolygon(point: Point, vertices: Point[]): boolean {
     }
 
     return inside;
+}
+
+export function drawFixations(fixations: Fixation[]): void {
+    const canvas = setupCanvas("stimulus-fix", "fixations");
+    const ctx = canvas.getContext("2d");
+    if (!ctx) {
+        console.error("Impossible d'obtenir le contexte 2D du canvas fixations");
+        return;
+    }
+
+    const img = document.getElementById("stimulus-fix") as HTMLImageElement;
+    // Calculer le scale basé sur les dimensions naturelles de l'image
+    const scaleX = canvas.width / img.naturalWidth;
+    const scaleY = canvas.height / img.naturalHeight;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineWidth = 2;
+    ctx.font = "16px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    for (let i = 0; i < fixations.length; i++) {
+        const f = fixations[i];
+
+        const duration = f.endTime - f.startTime;
+        const baseRadius = 10;
+        const radius = baseRadius + duration / 50;
+
+        const scaledX = f.x * scaleX;
+        const scaledY = f.y * scaleY;
+
+        if (i > 0) {
+            const prev = fixations[i - 1];
+            const prevScaledX = prev.x * scaleX;
+            const prevScaledY = prev.y * scaleY;
+            ctx.beginPath();
+            ctx.moveTo(prevScaledX, prevScaledY);
+            ctx.lineTo(scaledX, scaledY);
+            ctx.strokeStyle = "rgba(255, 200, 0, 0.9)";
+            ctx.stroke();
+        }
+
+        ctx.beginPath();
+        ctx.arc(scaledX, scaledY, radius, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(255, 165, 0, 0.7)";
+        ctx.fill();
+        ctx.strokeStyle = "rgba(255, 140, 0, 1)";
+        ctx.stroke();
+
+        ctx.fillStyle = "#000";
+        ctx.fillText(String(f.index), scaledX, scaledY);
+    }
 }

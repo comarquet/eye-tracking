@@ -65,11 +65,32 @@ export class ControlPanel {
           ${this.renderSlider('velocityThresholdPxMs')}
         </div>
 
+        <div class="control-section" data-algorithm="HMM">
+          <h4>HMM (Hidden Markov Model)</h4>
+          ${this.renderSlider('hmmInitialVelocity')}
+          ${this.renderSlider('hmmIterations')}
+        </div>
+
         <div class="control-section" data-algorithm="heatmap">
           <h4>Heatmap</h4>
           ${this.renderSlider('heatmapRadius')}
           ${this.renderSlider('heatmapSigma')}
           ${this.renderSlider('heatmapGamma')}
+        </div>
+
+        <div class="control-section" data-algorithm="autoAOI">
+          <h4>Détection auto des AOI</h4>
+          <div class="control-group">
+            <label for="toggle-autoAoi" style="cursor: pointer;">
+              <span class="param-label">Activer</span>
+              <input type="checkbox" id="toggle-autoAoi" ${this.paramsManager.get('autoAoiEnabled') ? 'checked' : ''} />
+            </label>
+          </div>
+          <div id="autoAoi-params" class="${this.paramsManager.get('autoAoiEnabled') ? '' : 'disabled'}">
+            ${this.renderSlider('dbscanEpsilon')}
+            ${this.renderSlider('dbscanMinPoints')}
+            ${this.renderSlider('aoiPadding')}
+          </div>
         </div>
       </div>
     `;
@@ -111,9 +132,14 @@ export class ControlPanel {
       'minDurationMs',
       'spatialRadiusPx',
       'velocityThresholdPxMs',
+      'hmmInitialVelocity',
+      'hmmIterations',
       'heatmapRadius',
       'heatmapSigma',
-      'heatmapGamma'
+      'heatmapGamma',
+      'dbscanEpsilon',
+      'dbscanMinPoints',
+      'aoiPadding'
     ];
 
     keys.forEach(key => {
@@ -137,6 +163,22 @@ export class ControlPanel {
         });
       }
     });
+
+    // Event listener pour le toggle auto AOI
+    const autoAoiToggle = document.getElementById('toggle-autoAoi') as HTMLInputElement;
+    const autoAoiParams = document.getElementById('autoAoi-params');
+    if (autoAoiToggle && autoAoiParams) {
+      autoAoiToggle.addEventListener('change', () => {
+        const enabled = autoAoiToggle.checked ? 1 : 0;
+        this.paramsManager.set('autoAoiEnabled', enabled);
+
+        if (enabled) {
+          autoAoiParams.classList.remove('disabled');
+        } else {
+          autoAoiParams.classList.add('disabled');
+        }
+      });
+    }
 
     // Event listener pour le bouton reset
     const resetButton = document.getElementById('reset-params');
@@ -178,14 +220,14 @@ export class ControlPanel {
     });
   }
 
-  public updateForAlgorithm(algorithm: 'IDT' | 'IVT'): void {
+  public updateForAlgorithm(algorithm: 'IDT' | 'IVT' | 'HMM'): void {
     const sections = this.container.querySelectorAll('.control-section');
 
     sections.forEach((section) => {
       const sectionAlgo = section.getAttribute('data-algorithm');
 
-      // Les sections heatmap, common et both restent toujours actives
-      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common') {
+      // Les sections heatmap, common, autoAOI et both restent toujours actives
+      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common' || sectionAlgo === 'autoAOI') {
         section.classList.remove('disabled');
         return;
       }
