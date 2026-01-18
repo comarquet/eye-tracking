@@ -255,7 +255,7 @@ export function detectAutoAOIs(
 
     // Renommer les AOI par ordre d'importance
     autoAOIs.forEach((aoi, idx) => {
-        aoi.id = `AOI_${idx + 1}`;
+        aoi.id = `autoAOI${idx + 1}`;
     });
 
     return autoAOIs;
@@ -279,6 +279,12 @@ export function drawAutoAOIs(
 
     const scaleX = canvas.width / img.naturalWidth;
     const scaleY = canvas.height / img.naturalHeight;
+
+    // Clipper le dessin aux dimensions du canvas
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.clip();
 
     // Palette de couleurs pour les AOI
     const colors = [
@@ -315,7 +321,7 @@ export function drawAutoAOIs(
         ctx.stroke();
         ctx.setLineDash([]);
 
-        // Dessiner le label avec métriques
+        // Dessiner le label avec le nom de l'AOI
         const labelX = aoi.centroid.x * scaleX;
         const labelY = aoi.centroid.y * scaleY;
 
@@ -324,17 +330,86 @@ export function drawAutoAOIs(
         ctx.textBaseline = "middle";
 
         // Fond du label
-        const labelText = `${aoi.id}`;
-        const subText = `${aoi.fixationCount} fix, ${(aoi.totalDuration / 1000).toFixed(1)}s`;
-        const textWidth = Math.max(ctx.measureText(labelText).width, ctx.measureText(subText).width);
+        const labelText = aoi.id;
+        const textWidth = ctx.measureText(labelText).width;
 
         ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
-        ctx.fillRect(labelX - textWidth / 2 - 8, labelY - 22, textWidth + 16, 44);
+        ctx.fillRect(labelX - textWidth / 2 - 8, labelY - 12, textWidth + 16, 24);
 
         // Texte
         ctx.fillStyle = "#fff";
-        ctx.fillText(labelText, labelX, labelY - 8);
-        ctx.font = "12px Arial";
-        ctx.fillText(subText, labelX, labelY + 10);
+        ctx.fillText(labelText, labelX, labelY);
     });
+
+    ctx.restore();
+}
+
+/**
+ * Calcule le temps avant la première fixation dans chaque AOI automatique
+ */
+export function computeTimeToFirstFixationForAutoAOI(
+    fixations: Fixation[],
+    autoAOIs: AutoAOI[]
+): Record<string, number | null> {
+    const results: Record<string, number | null> = {};
+
+    for (const aoi of autoAOIs) {
+        results[aoi.id] = null; // null = jamais fixé
+    }
+
+    for (const f of fixations) {
+        const p: Point = { x: f.x, y: f.y };
+        for (const aoi of autoAOIs) {
+            if (results[aoi.id] === null && pointInPolygon(p, aoi.vertices)) {
+                results[aoi.id] = f.startTime;
+            }
+        }
+    }
+
+    return results;
+}
+
+/**
+ * Calcule le temps total de fixation dans chaque AOI automatique
+ */
+export function computeAutoAOITimes(
+    fixations: Fixation[],
+    autoAOIs: AutoAOI[]
+): Record<string, number> {
+    const results: Record<string, number> = {};
+
+    for (const aoi of autoAOIs) {
+        results[aoi.id] = 0;
+    }
+
+    for (const f of fixations) {
+        const p: Point = { x: f.x, y: f.y };
+        for (const aoi of autoAOIs) {
+            if (pointInPolygon(p, aoi.vertices)) {
+                results[aoi.id] += f.endTime - f.startTime;
+            }
+        }
+    }
+
+    return results;
+}
+
+/**
+ * Test point-in-polygon (ray casting algorithm)
+ */
+function pointInPolygon(point: Point, vertices: Point[]): boolean {
+    let inside = false;
+
+    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
+        const xi = vertices[i].x, yi = vertices[i].y;
+        const xj = vertices[j].x, yj = vertices[j].y;
+
+        const intersect =
+            (yi > point.y) !== (yj > point.y) &&
+            point.x < ((xj - xi) * (point.y - yi)) / (yj - yi + 0.0000001) + xi;
+
+        if (intersect) inside = !inside;
+    }
+
+    return inside;
 }

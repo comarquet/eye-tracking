@@ -82,6 +82,13 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
         const scaleY = canvas.height / img.naturalHeight;
 
         ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        // Clipper le dessin aux dimensions du canvas
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, canvas.width, canvas.height);
+        ctx.clip();
+
         ctx.lineWidth = 2;
         ctx.font = "16px sans-serif";
         ctx.textBaseline = "top";
@@ -102,7 +109,28 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
 
             ctx.strokeStyle = "rgba(204, 102, 0, 0.9)";
             ctx.stroke();
+
+            // Dessiner le label avec le nom de l'AOI
+            const centerX = vertices.reduce((sum, v) => sum + v.x, 0) / vertices.length * scaleX;
+            const centerY = vertices.reduce((sum, v) => sum + v.y, 0) / vertices.length * scaleY;
+
+            ctx.font = "bold 14px Arial";
+            ctx.textAlign = "center";
+            ctx.textBaseline = "middle";
+
+            const labelText = aoi.id;
+            const textWidth = ctx.measureText(labelText).width;
+
+            // Fond du label
+            ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
+            ctx.fillRect(centerX - textWidth / 2 - 8, centerY - 12, textWidth + 16, 24);
+
+            // Texte
+            ctx.fillStyle = "#fff";
+            ctx.fillText(labelText, centerX, centerY);
         }
+
+        ctx.restore();
     }
 }
 

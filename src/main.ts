@@ -13,7 +13,7 @@ import {
 } from "./fixations.js";
 import { drawPolygonAOIs, computePolygonAOITimes, drawAOIHistogram } from "./aoi.js";
 import { POLYGON_AOIS_MAP } from "./config.js";
-import { detectAutoAOIs, drawAutoAOIs } from "./clustering.js";
+import { detectAutoAOIs, drawAutoAOIs, computeTimeToFirstFixationForAutoAOI, computeAutoAOITimes } from "./clustering.js";
 import {
   computeSaccades,
   computeScanpathMetrics,
@@ -21,6 +21,17 @@ import {
 } from "./statistics.js";
 import { ParametersManager } from "./parametersManager.js";
 import { ControlPanel } from "./controlPanel.js";
+import type { PolygonAOI } from "./types.js";
+
+/**
+ * Renomme les AOI prédéterminées en AOIp1, AOIp2, etc.
+ */
+function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
+  return aois.map((aoi, index) => ({
+    ...aoi,
+    id: `AOIp${index + 1}`
+  }));
+}
 
 async function processImage(imageId: string) {
   try {
@@ -61,9 +72,24 @@ async function processImage(imageId: string) {
     drawConvexHullForPoints(points, fixations);
     drawConvexHullForFixations(fixations);
 
-    const POLYGON_AOIS = POLYGON_AOIS_MAP[imageId] || [];
+    const POLYGON_AOIS = renamePredefinedAOIs(POLYGON_AOIS_MAP[imageId] || []);
 
-    drawPolygonAOIs(POLYGON_AOIS);
+    // Toujours nettoyer les canvas AOI au début
+    const canvasIds = ["aoi-fix", "aoi-heat"];
+    canvasIds.forEach(canvasId => {
+      const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
+      if (canvas) {
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
+      }
+    });
+
+    // Dessiner les AOI prédéterminées si activées
+    if (params.predefinedAoiEnabled) {
+      drawPolygonAOIs(POLYGON_AOIS);
+    }
 
     // Détection automatique des AOI si activée
     let autoAOIs: ReturnType<typeof detectAutoAOIs> = [];
@@ -79,22 +105,28 @@ async function processImage(imageId: string) {
       drawAutoAOIs(autoAOIs, "aoi-heat", "stimulus-heat");
     }
 
-    const aoiTimes = computePolygonAOITimes(fixations, POLYGON_AOIS);
+    const aoiTimes = params.predefinedAoiEnabled ? computePolygonAOITimes(fixations, POLYGON_AOIS) : {};
 
     const totalFixationTime = fixations.reduce(
       (sum, f) => sum + (f.endTime - f.startTime),
       0
     );
 
-    drawAOIHistogram(aoiTimes, totalFixationTime);
+    if (params.predefinedAoiEnabled) {
+      drawAOIHistogram(aoiTimes, totalFixationTime);
+    }
 
     const saccades = computeSaccades(fixations);
     const fixStats = computeFixationStatistics(fixations);
     const scanpathMetrics = computeScanpathMetrics(fixations, saccades);
     const spatialDist = computeSpatialDistribution(fixations);
-    const firstFix = computeFirstFixation(fixations, POLYGON_AOIS);
-    const ttff = computeTimeToFirstFixationPerAOI(fixations, POLYGON_AOIS);
-    const fixCount = computeFixationCountPerAOI(fixations, POLYGON_AOIS);
+    const firstFix = params.predefinedAoiEnabled ? computeFirstFixation(fixations, POLYGON_AOIS) : { fixation: fixations[0] || null, aoiId: null, latency: fixations[0]?.startTime || 0 };
+    const ttff = params.predefinedAoiEnabled ? computeTimeToFirstFixationPerAOI(fixations, POLYGON_AOIS) : {};
+    const fixCount = params.predefinedAoiEnabled ? computeFixationCountPerAOI(fixations, POLYGON_AOIS) : {};
+
+    // Calculer les métriques pour les AOI automatiques
+    const autoAoiTtff = params.autoAoiEnabled && autoAOIs.length > 0 ? computeTimeToFirstFixationForAutoAOI(fixations, autoAOIs) : {};
+    const autoAoiTimes = params.autoAoiEnabled && autoAOIs.length > 0 ? computeAutoAOITimes(fixations, autoAOIs) : {};
 
     // Affichage des métriques sur la page
     displayMetrics({
@@ -108,7 +140,11 @@ async function processImage(imageId: string) {
       aoiTimes,
       totalFixationTime,
       fixations,
-      autoAOIs
+      autoAOIs,
+      autoAoiTtff,
+      autoAoiTimes,
+      predefinedAoiEnabled: params.predefinedAoiEnabled,
+      autoAoiEnabled: params.autoAoiEnabled
     });
   } catch (err) {
     console.error("Erreur lors du traitement de l'image:", err);
@@ -119,49 +155,118 @@ function displayMetrics(data: any) {
   const metricsContainer = document.getElementById("metrics-display");
   if (!metricsContainer) return;
 
-  const { saccades, fixStats, scanpathMetrics, spatialDist, firstFix, ttff, fixCount, aoiTimes, totalFixationTime, fixations, autoAOIs } = data;
+  const { saccades, fixStats, scanpathMetrics, spatialDist, firstFix, ttff, fixCount, aoiTimes, totalFixationTime, fixations, autoAOIs, autoAoiTtff, autoAoiTimes, predefinedAoiEnabled, autoAoiEnabled } = data;
 
-  const avgSaccadeDist = saccades.length > 0 
+  const avgSaccadeDist = saccades.length > 0
     ? (saccades.reduce((s: number, a: any) => s + a.distance, 0) / saccades.length).toFixed(2)
     : '0';
-  const avgSaccadeVel = saccades.length > 0 
+  const avgSaccadeVel = saccades.length > 0
     ? (saccades.reduce((s: number, a: any) => s + a.velocity, 0) / saccades.length).toFixed(4)
     : '0';
 
-  let aoiTimesHTML = '';
-  for (const [aoiId, time] of Object.entries(aoiTimes)) {
-    aoiTimesHTML += `
-      <div class="metric-card">
-        <h3>Temps ${aoiId}</h3>
-        <div class="value">${(time as number).toFixed(0)} ms</div>
+  // Métriques AOI prédéterminées
+  let predefinedAoiMetricsHTML = '';
+  if (predefinedAoiEnabled && Object.keys(aoiTimes).length > 0) {
+    const totalAOIFixations = Object.values(fixCount).reduce((sum: number, count) => sum + (count as number), 0);
+    const totalAOITime = Object.values(aoiTimes).reduce((sum: number, time) => sum + (time as number), 0);
+    const avgAOITime = totalAOIFixations > 0 ? totalAOITime / totalAOIFixations : 0;
+
+    const aoiIds = Object.keys(aoiTimes);
+
+    predefinedAoiMetricsHTML = `
+      <div style="grid-column: 1 / -1;">
+        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #28a745; padding-top: 20px;">
+          Métriques AOI Prédéterminées
+        </h3>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
+            <thead style="background-color: #28a745; color: white;">
+              <tr>
+                <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Métrique</th>
+                ${aoiIds.map(id => `<th style="padding: 12px; text-align: center; border: 1px solid #ddd;">${id}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background-color: #f8f9fa;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Nombre de fixations</td>
+                ${aoiIds.map(id => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${fixCount[id]}</td>`).join('')}
+              </tr>
+              <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps total (ms)</td>
+                ${aoiIds.map(id => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${(aoiTimes[id] as number).toFixed(0)}</td>`).join('')}
+              </tr>
+              <tr style="background-color: #f8f9fa;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">TTFF (ms)</td>
+                ${aoiIds.map(id => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${ttff[id] !== null ? (ttff[id] as number).toFixed(0) : 'Jamais'}</td>`).join('')}
+              </tr>
+              <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps moyen par fixation (ms)</td>
+                ${aoiIds.map(id => {
+                  const count = fixCount[id] as number;
+                  const avgTime = count > 0 ? ((aoiTimes[id] as number) / count).toFixed(0) : '0';
+                  return `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${avgTime}</td>`;
+                }).join('')}
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+            <strong>Totaux:</strong> ${totalAOIFixations} fixations | ${totalAOITime.toFixed(0)} ms total | ${avgAOITime.toFixed(0)} ms/fixation en moyenne
+          </div>
+        </div>
       </div>
     `;
   }
 
-  let ttffHTML = '';
-  for (const [aoiId, time] of Object.entries(ttff)) {
-    ttffHTML += `
-      <div class="metric-card">
-        <h3>TTFF ${aoiId}</h3>
-        <div class="value">${time !== null ? (time as number).toFixed(0) + ' ms' : 'Jamais'}</div>
+  // Métriques AOI automatiques
+  let autoAoiMetricsHTML = '';
+  if (autoAoiEnabled && autoAOIs && autoAOIs.length > 0) {
+    const aoiIds = autoAOIs.map((aoi: any) => aoi.id);
+    const totalAutoAOIFixations = autoAOIs.reduce((sum: number, aoi: any) => sum + aoi.fixationCount, 0);
+    const totalAutoAOITime = Object.values(autoAoiTimes).reduce((sum: number, time) => sum + (time as number), 0);
+    const avgAutoAOITime = totalAutoAOIFixations > 0 ? totalAutoAOITime / totalAutoAOIFixations : 0;
+
+    autoAoiMetricsHTML = `
+      <div style="grid-column: 1 / -1;">
+        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #007bff; padding-top: 20px;">
+          Métriques AOI Automatiques (${autoAOIs.length} détectées)
+        </h3>
+        <div style="overflow-x: auto;">
+          <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
+            <thead style="background-color: #007bff; color: white;">
+              <tr>
+                <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Métrique</th>
+                ${aoiIds.map((id: string) => `<th style="padding: 12px; text-align: center; border: 1px solid #ddd;">${id}</th>`).join('')}
+              </tr>
+            </thead>
+            <tbody>
+              <tr style="background-color: #f8f9fa;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Nombre de fixations</td>
+                ${autoAOIs.map((aoi: any) => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${aoi.fixationCount}</td>`).join('')}
+              </tr>
+              <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps total (ms)</td>
+                ${aoiIds.map((id: string) => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${(autoAoiTimes[id] as number).toFixed(0)}</td>`).join('')}
+              </tr>
+              <tr style="background-color: #f8f9fa;">
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">TTFF (ms)</td>
+                ${aoiIds.map((id: string) => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${autoAoiTtff[id] !== null ? (autoAoiTtff[id] as number).toFixed(0) : 'Jamais'}</td>`).join('')}
+              </tr>
+              <tr>
+                <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps moyen par fixation (ms)</td>
+                ${autoAOIs.map((aoi: any) => {
+                  const avgTime = aoi.fixationCount > 0 ? ((autoAoiTimes[aoi.id] as number) / aoi.fixationCount).toFixed(0) : '0';
+                  return `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${avgTime}</td>`;
+                }).join('')}
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
+            <strong>Totaux:</strong> ${totalAutoAOIFixations} fixations | ${totalAutoAOITime.toFixed(0)} ms total | ${avgAutoAOITime.toFixed(0)} ms/fixation en moyenne
+          </div>
+        </div>
       </div>
     `;
   }
-
-  let fixCountHTML = '';
-  for (const [aoiId, count] of Object.entries(fixCount)) {
-    fixCountHTML += `
-      <div class="metric-card">
-        <h3>Fixations ${aoiId}</h3>
-        <div class="value">${count}</div>
-      </div>
-    `;
-  }
-
-  // Calcul des métriques AOI
-  const totalAOIFixations = Object.values(fixCount).reduce((sum: number, count) => sum + (count as number), 0);
-  const totalAOITime = Object.values(aoiTimes).reduce((sum: number, time) => sum + (time as number), 0);
-  const avgAOITime = totalAOIFixations > 0 ? totalAOITime / totalAOIFixations : 0;
 
   // Créer le tableau des fixations
   let fixationsTableHTML = '<div style="grid-column: 1 / -1;"><h3 style="margin-top: 30px; margin-bottom: 10px;">Détails des fixations</h3>';
@@ -187,6 +292,11 @@ function displayMetrics(data: any) {
   fixationsTableHTML += '</tbody></table></div></div>';
 
   metricsContainer.innerHTML = `
+    <div style="grid-column: 1 / -1;">
+      <h3 style="margin-top: 0; margin-bottom: 15px; border-bottom: 2px solid #333; padding-bottom: 10px;">
+        Métriques Générales
+      </h3>
+    </div>
     <div class="metric-card">
       <h3>Nombre de fixations</h3>
       <div class="value">${fixStats.count}</div>
@@ -231,43 +341,20 @@ function displayMetrics(data: any) {
       <h3>Centre de gravité</h3>
       <div class="value">(${spatialDist.centerOfGravity.x.toFixed(0)}, ${spatialDist.centerOfGravity.y.toFixed(0)})</div>
     </div>
-    <div class="metric-card">
-      <h3>Nombre total fixations AOI</h3>
-      <div class="value">${totalAOIFixations}</div>
-    </div>
-    <div class="metric-card">
-      <h3>Temps total fixations AOI</h3>
-      <div class="value">${totalAOITime.toFixed(0)} ms</div>
-    </div>
-    <div class="metric-card">
-      <h3>Temps moyen par fixation AOI</h3>
-      <div class="value">${avgAOITime.toFixed(0)} ms</div>
-    </div>
-    ${aoiTimesHTML}
-    ${ttffHTML}
-    ${fixCountHTML}
-    ${autoAOIs && autoAOIs.length > 0 ? `
-      <div style="grid-column: 1 / -1;">
-        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px dashed #007bff; padding-top: 20px;">
-          AOI Automatiques (${autoAOIs.length} détectées)
-        </h3>
-      </div>
-      ${autoAOIs.map((aoi: any) => `
-        <div class="metric-card" style="border-left: 4px solid rgba(255, 99, 132, 0.9);">
-          <h3>${aoi.id}</h3>
-          <div class="value">${aoi.fixationCount} fix</div>
-          <div style="font-size: 12px; color: #666; margin-top: 5px;">
-            ${(aoi.totalDuration / 1000).toFixed(2)}s total
-          </div>
-        </div>
-      `).join('')}
-    ` : ''}
+    ${predefinedAoiMetricsHTML}
+    ${autoAoiMetricsHTML}
     ${fixationsTableHTML}
   `;
   
   // Créer les histogrammes
   createFixationHistograms(fixations, totalFixationTime);
-  createAOIHistograms(aoiTimes, fixCount);
+  if (predefinedAoiEnabled && Object.keys(aoiTimes).length > 0) {
+    createPredefinedAOIHistograms(aoiTimes, fixCount);
+  }
+  if (autoAoiEnabled && autoAOIs && autoAOIs.length > 0) {
+    createAutoAOIHistograms(autoAOIs, autoAoiTimes);
+  }
+
 }
 
 function createFixationHistograms(fixations: any[], totalFixationTime: number) {
@@ -303,7 +390,7 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
   }, 0);
 }
 
-function createAOIHistograms(aoiTimes: any, fixCount: any) {
+function createPredefinedAOIHistograms(aoiTimes: any, fixCount: any) {
   const container = document.getElementById('fixation-histograms');
   if (!container) return;
 
@@ -316,17 +403,44 @@ function createAOIHistograms(aoiTimes: any, fixCount: any) {
 
   const existingHTML = container.innerHTML;
   const gridEnd = existingHTML.lastIndexOf('</div>');
-  
-  // Ajouter l'histogramme AOI avant la fermeture de la grille
-  let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
-  aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI</h4>';
-  aoiHTML += '<canvas id="aoi-proportion-histogram" width="400" height="200"></canvas>';
+
+  // Ajouter l'histogramme AOI prédéterminées avant la fermeture de la grille
+  let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #28a745;">';
+  aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI prédéterminée</h4>';
+  aoiHTML += '<canvas id="predefined-aoi-proportion-histogram" width="400" height="200"></canvas>';
   aoiHTML += '</div>';
-  
+
   container.innerHTML = existingHTML.slice(0, gridEnd) + aoiHTML + existingHTML.slice(gridEnd);
 
   setTimeout(() => {
-    drawBarChart('aoi-proportion-histogram', aoiProportions, '% des fixations', '#ffc107');
+    drawBarChart('predefined-aoi-proportion-histogram', aoiProportions, '% des fixations', '#28a745');
+  }, 0);
+}
+
+function createAutoAOIHistograms(autoAOIs: any[], autoAoiTimes: any) {
+  const container = document.getElementById('fixation-histograms');
+  if (!container) return;
+
+  // Calculer les proportions de fixations par AOI automatique
+  const totalFixations = autoAOIs.reduce((sum, aoi) => sum + aoi.fixationCount, 0);
+  const aoiProportions: any = {};
+  for (const aoi of autoAOIs) {
+    aoiProportions[aoi.id] = totalFixations > 0 ? (aoi.fixationCount / totalFixations) * 100 : 0;
+  }
+
+  const existingHTML = container.innerHTML;
+  const gridEnd = existingHTML.lastIndexOf('</div>');
+
+  // Ajouter l'histogramme AOI automatiques avant la fermeture de la grille
+  let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #007bff;">';
+  aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI automatique</h4>';
+  aoiHTML += '<canvas id="auto-aoi-proportion-histogram" width="400" height="200"></canvas>';
+  aoiHTML += '</div>';
+
+  container.innerHTML = existingHTML.slice(0, gridEnd) + aoiHTML + existingHTML.slice(gridEnd);
+
+  setTimeout(() => {
+    drawBarChart('auto-aoi-proportion-histogram', aoiProportions, '% des fixations', '#007bff');
   }, 0);
 }
 

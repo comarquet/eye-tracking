@@ -80,6 +80,16 @@ export class ControlPanel {
           ${this.renderSlider('heatmapGamma')}
         </div>
 
+        <div class="control-section" data-algorithm="predefinedAOI">
+          <h4>AOI prédéterminées</h4>
+          <div class="control-group">
+            <label for="toggle-predefinedAoi" style="cursor: pointer;">
+              <span class="param-label">Activer</span>
+              <input type="checkbox" id="toggle-predefinedAoi" ${this.paramsManager.get('predefinedAoiEnabled') ? 'checked' : ''} />
+            </label>
+          </div>
+        </div>
+
         <div class="control-section" data-algorithm="autoAOI">
           <h4>Détection auto des AOI</h4>
           <div class="control-group">
@@ -168,6 +178,15 @@ export class ControlPanel {
       }
     });
 
+    // Event listener pour le toggle AOI prédéterminées
+    const predefinedAoiToggle = document.getElementById('toggle-predefinedAoi') as HTMLInputElement;
+    if (predefinedAoiToggle) {
+      predefinedAoiToggle.addEventListener('change', () => {
+        const enabled = predefinedAoiToggle.checked ? 1 : 0;
+        this.paramsManager.set('predefinedAoiEnabled', enabled);
+      });
+    }
+
     // Event listener pour le toggle auto AOI
     const autoAoiToggle = document.getElementById('toggle-autoAoi') as HTMLInputElement;
     const autoAoiParams = document.getElementById('autoAoi-params');
@@ -230,8 +249,8 @@ export class ControlPanel {
     sections.forEach((section) => {
       const sectionAlgo = section.getAttribute('data-algorithm');
 
-      // Les sections heatmap, common, autoAOI et both restent toujours actives
-      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common' || sectionAlgo === 'autoAOI') {
+      // Les sections heatmap, common, predefinedAOI, autoAOI et both restent toujours actives
+      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common' || sectionAlgo === 'predefinedAOI' || sectionAlgo === 'autoAOI') {
         section.classList.remove('disabled');
         return;
       }

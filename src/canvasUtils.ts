@@ -64,6 +64,12 @@ export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation
 
     if (hull.length < 3) return;
 
+    // Clipper le dessin aux dimensions du canvas
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.clip();
+
     // Dessiner l'enveloppe convexe
     ctx.beginPath();
     ctx.moveTo(hull[0].x, hull[0].y);
@@ -92,6 +98,8 @@ export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation
         ctx.lineWidth = 2;
         ctx.stroke();
     }
+
+    ctx.restore();
 }
 
 /**
@@ -123,6 +131,12 @@ export function drawConvexHullForFixations(fixations: Fixation[]): void {
 
     if (hull.length < 3) return;
 
+    // Clipper le dessin aux dimensions du canvas
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.clip();
+
     // Dessiner l'enveloppe convexe
     ctx.beginPath();
     ctx.moveTo(hull[0].x, hull[0].y);
@@ -149,4 +163,6 @@ export function drawConvexHullForFixations(fixations: Fixation[]): void {
     ctx.strokeStyle = "rgba(100, 0, 50, 1)";
     ctx.lineWidth = 2;
     ctx.stroke();
+
+    ctx.restore();
 }

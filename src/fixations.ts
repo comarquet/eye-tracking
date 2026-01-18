@@ -276,8 +276,9 @@ function computeLogLikelihood(observations: number[], model: HMMModel): number {
 /**
  * Algorithme Backward pour calculer les probabilités β
  * β[t][i] = P(Ot+1...OT | qt=i, λ)
+ * Utilise les scalingFactors du forward pour une normalisation cohérente
  */
-function backward(observations: number[], model: HMMModel): number[][] {
+function backward(observations: number[], model: HMMModel, scalingFactors: number[]): number[][] {
     const T = observations.length;
     const beta: number[][] = Array.from({ length: T }, () => [0, 0]);
 
@@ -295,11 +296,11 @@ function backward(observations: number[], model: HMMModel): number[][] {
             beta[t][i] = acc;
         }
 
-        // Normalisation
-        const sum = beta[t][0] + beta[t][1];
-        if (sum > 0) {
-            beta[t][0] /= sum;
-            beta[t][1] /= sum;
+        // Normalisation avec le scaling factor du forward (c[t+1])
+        const c = scalingFactors[t + 1];
+        if (c > 0) {
+            beta[t][0] /= c;
+            beta[t][1] /= c;
         }
     }
 
@@ -316,8 +317,8 @@ function baumWelch(observations: number[], model: HMMModel, iterations: number =
     let currentModel = { ...model };
 
     for (let iter = 0; iter < iterations; iter++) {
-        const { alpha } = forward(observations, currentModel);
-        const beta = backward(observations, currentModel);
+        const { alpha, scalingFactors } = forward(observations, currentModel);
+        const beta = backward(observations, currentModel, scalingFactors);
 
         // Calculer γ[t][i] = P(qt=i | O, λ)
         const gamma: number[][] = Array.from({ length: T }, () => [0, 0]);
@@ -771,6 +772,13 @@ export function drawFixations(fixations: Fixation[]): void {
     const scaleY = canvas.height / img.naturalHeight;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Clipper le dessin aux dimensions du canvas
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, canvas.width, canvas.height);
+    ctx.clip();
+
     ctx.lineWidth = 2;
     ctx.font = "16px sans-serif";
     ctx.textAlign = "center";
@@ -807,4 +815,6 @@ export function drawFixations(fixations: Fixation[]): void {
         ctx.fillStyle = "#000";
         ctx.fillText(String(f.index), scaledX, scaledY);
     }
+
+    ctx.restore();
 }

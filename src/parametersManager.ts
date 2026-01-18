@@ -9,6 +9,7 @@ export interface AlgorithmParameters {
   heatmapRadius: number;
   heatmapSigma: number;
   heatmapGamma: number;
+  predefinedAoiEnabled: number; // 0 = désactivé, 1 = activé
   autoAoiEnabled: number; // 0 = désactivé, 1 = activé
   dbscanEpsilon: number;
   dbscanMinPoints: number;
@@ -22,7 +23,7 @@ export interface ParameterConfig {
   defaultValue: number;
   label: string;
   unit: string;
-  algorithmType: 'IDT' | 'IVT' | 'HMM' | 'both' | 'heatmap' | 'autoAOI';
+  algorithmType: 'IDT' | 'IVT' | 'HMM' | 'both' | 'heatmap' | 'predefinedAOI' | 'autoAOI';
 }
 
 export type PresetName = 'standard' | 'precision' | 'rapide';
@@ -129,6 +130,15 @@ export class ParametersManager {
       unit: '',
       algorithmType: 'heatmap'
     },
+    predefinedAoiEnabled: {
+      min: 0,
+      max: 1,
+      step: 1,
+      defaultValue: 1,
+      label: 'AOI prédéterminées',
+      unit: '',
+      algorithmType: 'predefinedAOI'
+    },
     autoAoiEnabled: {
       min: 0,
       max: 1,
@@ -182,6 +192,7 @@ export class ParametersManager {
         heatmapRadius: 30,
         heatmapSigma: 7,
         heatmapGamma: 0.3,
+        predefinedAoiEnabled: 1,
         autoAoiEnabled: 0,
         dbscanEpsilon: 100,
         dbscanMinPoints: 3,
@@ -202,6 +213,7 @@ export class ParametersManager {
         heatmapRadius: 40,
         heatmapSigma: 10,
         heatmapGamma: 0.3,
+        predefinedAoiEnabled: 1,
         autoAoiEnabled: 0,
         dbscanEpsilon: 80,
         dbscanMinPoints: 4,
@@ -222,6 +234,7 @@ export class ParametersManager {
         heatmapRadius: 20,
         heatmapSigma: 5,
         heatmapGamma: 0.3,
+        predefinedAoiEnabled: 1,
         autoAoiEnabled: 0,
         dbscanEpsilon: 120,
         dbscanMinPoints: 2,
@@ -261,6 +274,7 @@ export class ParametersManager {
       heatmapRadius: ParametersManager.CONFIG.heatmapRadius.defaultValue,
       heatmapSigma: ParametersManager.CONFIG.heatmapSigma.defaultValue,
       heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue,
+      predefinedAoiEnabled: ParametersManager.CONFIG.predefinedAoiEnabled.defaultValue,
       autoAoiEnabled: ParametersManager.CONFIG.autoAoiEnabled.defaultValue,
       dbscanEpsilon: ParametersManager.CONFIG.dbscanEpsilon.defaultValue,
       dbscanMinPoints: ParametersManager.CONFIG.dbscanMinPoints.defaultValue,
@@ -359,6 +373,7 @@ export class ParametersManager {
         'heatmapRadius',
         'heatmapSigma',
         'heatmapGamma',
+        'predefinedAoiEnabled',
         'autoAoiEnabled',
         'dbscanEpsilon',
         'dbscanMinPoints',
