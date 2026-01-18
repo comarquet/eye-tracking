@@ -214,10 +214,12 @@ function initializeHMM(velocities: number[], initialThreshold: number): HMMModel
 /**
  * Algorithme Forward pour calculer les probabilités α
  * α[t][i] = P(O1...Ot, qt=i | λ)
+ * Retourne aussi les facteurs de scaling pour le calcul de la log-vraisemblance
  */
-function forward(observations: number[], model: HMMModel): number[][] {
+function forward(observations: number[], model: HMMModel): { alpha: number[][], scalingFactors: number[] } {
     const T = observations.length;
     const alpha: number[][] = Array.from({ length: T }, () => [0, 0]);
+    const scalingFactors: number[] = [];
 
     // Initialisation
     for (let i = 0; i < 2; i++) {
@@ -226,6 +228,7 @@ function forward(observations: number[], model: HMMModel): number[][] {
 
     // Normalisation pour éviter les underflows
     let sum = alpha[0][0] + alpha[0][1];
+    scalingFactors.push(sum);
     if (sum > 0) {
         alpha[0][0] /= sum;
         alpha[0][1] /= sum;
@@ -243,13 +246,31 @@ function forward(observations: number[], model: HMMModel): number[][] {
 
         // Normalisation
         sum = alpha[t][0] + alpha[t][1];
+        scalingFactors.push(sum);
         if (sum > 0) {
             alpha[t][0] /= sum;
             alpha[t][1] /= sum;
         }
     }
 
-    return alpha;
+    return { alpha, scalingFactors };
+}
+
+/**
+ * Calcule la log-vraisemblance du modèle pour les observations données
+ * log P(O|λ) = Σ log(c_t) où c_t sont les facteurs de normalisation
+ */
+function computeLogLikelihood(observations: number[], model: HMMModel): number {
+    const { scalingFactors } = forward(observations, model);
+    let logLikelihood = 0;
+    for (const c of scalingFactors) {
+        if (c > 0) {
+            logLikelihood += Math.log(c);
+        } else {
+            return -Infinity;
+        }
+    }
+    return logLikelihood;
 }
 
 /**
@@ -295,7 +316,7 @@ function baumWelch(observations: number[], model: HMMModel, iterations: number =
     let currentModel = { ...model };
 
     for (let iter = 0; iter < iterations; iter++) {
-        const alpha = forward(observations, currentModel);
+        const { alpha } = forward(observations, currentModel);
         const beta = backward(observations, currentModel);
 
         // Calculer γ[t][i] = P(qt=i | O, λ)
@@ -440,17 +461,22 @@ function viterbi(observations: number[], model: HMMModel): number[] {
 /**
  * Détecte les fixations avec l'algorithme HMM (Hidden Markov Model)
  * Utilise un modèle à 2 états (Fixation/Saccade) avec émissions gaussiennes
+ * Effectue plusieurs restarts avec une grille régulière de seuils de vélocité
  *
  * @param points Points de regard
- * @param initialVelocityThreshold Seuil initial de vélocité pour initialiser le HMM (px/ms)
+ * @param velocityMin Seuil de vélocité minimum pour la grille (px/ms)
+ * @param velocityMax Seuil de vélocité maximum pour la grille (px/ms)
  * @param minDurationMs Durée minimale d'une fixation en ms
  * @param emIterations Nombre d'itérations Baum-Welch pour l'apprentissage
+ * @param numRestarts Nombre de points dans la grille de seuils (minimum 1)
  */
 export function computeFixationsHMM(
     points: GazePoint[],
-    initialVelocityThreshold: number = 1.0,
+    velocityMin: number = 0.01,
+    velocityMax: number = 1.0,
     minDurationMs: number = 80,
-    emIterations: number = 10
+    emIterations: number = 10,
+    numRestarts: number = 50
 ): Fixation[] {
     if (points.length < 3) return [];
 
@@ -468,12 +494,47 @@ export function computeFixationsHMM(
         velocities.push(velocity);
     }
 
-    // Initialiser et entraîner le modèle HMM
-    let model = initializeHMM(velocities, initialVelocityThreshold);
-    model = baumWelch(velocities, model, emIterations);
+    // Créer une grille régulière de seuils de vélocité
+    const velocityThresholds: number[] = [];
+    if (numRestarts === 1) {
+        velocityThresholds.push((velocityMin + velocityMax) / 2);
+    } else {
+        for (let i = 0; i < numRestarts; i++) {
+            const threshold = velocityMin + (i / (numRestarts - 1)) * (velocityMax - velocityMin);
+            velocityThresholds.push(threshold);
+        }
+    }
 
-    // Classifier avec Viterbi
-    const states = viterbi(velocities, model);
+    // Multi-restart : essayer chaque seuil de la grille et garder le meilleur modèle
+    let bestModel: HMMModel | null = null;
+    let bestLogLikelihood = -Infinity;
+
+    for (const threshold of velocityThresholds) {
+        // Initialiser avec ce seuil
+        let model = initializeHMM(velocities, threshold);
+
+        // Entraîner le modèle
+        model = baumWelch(velocities, model, emIterations);
+
+        // Calculer la log-vraisemblance
+        const logLikelihood = computeLogLikelihood(velocities, model);
+
+        // Garder le meilleur modèle
+        if (logLikelihood > bestLogLikelihood) {
+            bestLogLikelihood = logLikelihood;
+            bestModel = model;
+        }
+    }
+
+    // S'assurer qu'on a un modèle valide
+    if (!bestModel) {
+        const midThreshold = (velocityMin + velocityMax) / 2;
+        bestModel = initializeHMM(velocities, midThreshold);
+        bestModel = baumWelch(velocities, bestModel, emIterations);
+    }
+
+    // Classifier avec Viterbi en utilisant le meilleur modèle
+    const states = viterbi(velocities, bestModel);
 
     // Convertir les états en fixations
     // Note: states[i] correspond à la transition entre sorted[i] et sorted[i+1]

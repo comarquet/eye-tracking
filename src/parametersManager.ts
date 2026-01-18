@@ -2,8 +2,10 @@ export interface AlgorithmParameters {
   spatialRadiusPx: number;
   minDurationMs: number;
   velocityThresholdPxMs: number;
-  hmmInitialVelocity: number;
+  hmmVelocityMin: number;
+  hmmVelocityMax: number;
   hmmIterations: number;
+  hmmRestarts: number;
   heatmapRadius: number;
   heatmapSigma: number;
   heatmapGamma: number;
@@ -64,12 +66,21 @@ export class ParametersManager {
       unit: 'px/ms',
       algorithmType: 'IVT'
     },
-    hmmInitialVelocity: {
-      min: 0.1,
+    hmmVelocityMin: {
+      min: 0.01,
+      max: 2.0,
+      step: 0.01,
+      defaultValue: 0.01,
+      label: 'Vélocité min',
+      unit: 'px/ms',
+      algorithmType: 'HMM'
+    },
+    hmmVelocityMax: {
+      min: 0.01,
       max: 5.0,
-      step: 0.1,
+      step: 0.01,
       defaultValue: 1.0,
-      label: 'Vélocité initiale',
+      label: 'Vélocité max',
       unit: 'px/ms',
       algorithmType: 'HMM'
     },
@@ -79,6 +90,15 @@ export class ParametersManager {
       step: 1,
       defaultValue: 10,
       label: 'Itérations EM',
+      unit: '',
+      algorithmType: 'HMM'
+    },
+    hmmRestarts: {
+      min: 1,
+      max: 100,
+      step: 1,
+      defaultValue: 50,
+      label: 'Nombre de grille',
       unit: '',
       algorithmType: 'HMM'
     },
@@ -155,8 +175,10 @@ export class ParametersManager {
         spatialRadiusPx: 40,
         minDurationMs: 80,
         velocityThresholdPxMs: 1.0,
-        hmmInitialVelocity: 1.0,
+        hmmVelocityMin: 0.01,
+        hmmVelocityMax: 1.0,
         hmmIterations: 10,
+        hmmRestarts: 50,
         heatmapRadius: 30,
         heatmapSigma: 7,
         heatmapGamma: 0.3,
@@ -173,8 +195,10 @@ export class ParametersManager {
         spatialRadiusPx: 25,
         minDurationMs: 100,
         velocityThresholdPxMs: 0.7,
-        hmmInitialVelocity: 0.7,
+        hmmVelocityMin: 0.01,
+        hmmVelocityMax: 0.8,
         hmmIterations: 20,
+        hmmRestarts: 80,
         heatmapRadius: 40,
         heatmapSigma: 10,
         heatmapGamma: 0.3,
@@ -191,8 +215,10 @@ export class ParametersManager {
         spatialRadiusPx: 60,
         minDurationMs: 50,
         velocityThresholdPxMs: 1.5,
-        hmmInitialVelocity: 1.5,
+        hmmVelocityMin: 0.01,
+        hmmVelocityMax: 1.5,
         hmmIterations: 5,
+        hmmRestarts: 20,
         heatmapRadius: 20,
         heatmapSigma: 5,
         heatmapGamma: 0.3,
@@ -228,8 +254,10 @@ export class ParametersManager {
       spatialRadiusPx: ParametersManager.CONFIG.spatialRadiusPx.defaultValue,
       minDurationMs: ParametersManager.CONFIG.minDurationMs.defaultValue,
       velocityThresholdPxMs: ParametersManager.CONFIG.velocityThresholdPxMs.defaultValue,
-      hmmInitialVelocity: ParametersManager.CONFIG.hmmInitialVelocity.defaultValue,
+      hmmVelocityMin: ParametersManager.CONFIG.hmmVelocityMin.defaultValue,
+      hmmVelocityMax: ParametersManager.CONFIG.hmmVelocityMax.defaultValue,
       hmmIterations: ParametersManager.CONFIG.hmmIterations.defaultValue,
+      hmmRestarts: ParametersManager.CONFIG.hmmRestarts.defaultValue,
       heatmapRadius: ParametersManager.CONFIG.heatmapRadius.defaultValue,
       heatmapSigma: ParametersManager.CONFIG.heatmapSigma.defaultValue,
       heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue,
@@ -324,8 +352,10 @@ export class ParametersManager {
         'spatialRadiusPx',
         'minDurationMs',
         'velocityThresholdPxMs',
-        'hmmInitialVelocity',
+        'hmmVelocityMin',
+        'hmmVelocityMax',
         'hmmIterations',
+        'hmmRestarts',
         'heatmapRadius',
         'heatmapSigma',
         'heatmapGamma',
