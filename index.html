@@ -363,26 +363,35 @@
     </aside>
 
     <main class="content-area">
-      <div id="metrics-section" class="comparison">
-        <h2>Métriques d'analyse</h2>
-        <div id="metrics-display" class="comparison-metrics"></div>
+      <div id="images-section" class="comparison">
+        <h2>Visualisations</h2>
+        <div class="viewer" id="viewer-fix">
+          <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
+          <canvas id="fixations"></canvas>
+          <canvas id="aoi-fix"></canvas>
+        </div>
+
+        <div class="viewer" id="viewer-heat">
+          <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
+          <canvas id="heatmap"></canvas>
+          <canvas id="aoi-heat"></canvas>
+        </div>
+
+        <div id="viewer-aoi-hist" style="margin-top: 20px; display: none;">
+          <canvas id="aoi-histogram" width="900" height="250"></canvas>
+        </div>
+      </div>
+
+      <div id="aoi-metrics-section" class="comparison">
+        <h2>Métriques d'AOI</h2>
+        <div id="aoi-metrics-display" class="comparison-metrics"></div>
+        <div id="aoi-histograms" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-top: 20px;"></div>
+      </div>
+
+      <div id="general-metrics-section" class="comparison">
+        <h2>Métriques générales</h2>
+        <div id="general-metrics-display" class="comparison-metrics"></div>
         <div id="fixation-histograms"></div>
-      </div>
-
-      <div class="viewer" id="viewer-fix">
-        <img id="stimulus-fix" src="image.jpg" alt="stimulus fixation" width="900" />
-        <canvas id="fixations"></canvas>
-        <canvas id="aoi-fix"></canvas>
-      </div>
-
-      <div class="viewer" id="viewer-heat">
-        <img id="stimulus-heat" src="image.jpg" alt="stimulus heatmap" width="900" />
-        <canvas id="heatmap"></canvas>
-        <canvas id="aoi-heat"></canvas>
-      </div>
-
-      <div id="viewer-aoi-hist" style="margin-top: 20px; display: none;">
-        <canvas id="aoi-histogram" width="900" height="250"></canvas>
       </div>
     </main>
   </div>

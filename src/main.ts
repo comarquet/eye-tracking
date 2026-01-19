@@ -152,8 +152,11 @@ async function processImage(imageId: string) {
 }
 
 function displayMetrics(data: any) {
-  const metricsContainer = document.getElementById("metrics-display");
-  if (!metricsContainer) return;
+  const aoiMetricsContainer = document.getElementById("aoi-metrics-display");
+  const generalMetricsContainer = document.getElementById("general-metrics-display");
+  const aoiMetricsSection = document.getElementById("aoi-metrics-section");
+
+  if (!aoiMetricsContainer || !generalMetricsContainer) return;
 
   const { saccades, fixStats, scanpathMetrics, spatialDist, firstFix, ttff, fixCount, aoiTimes, totalFixationTime, fixations, autoAOIs, autoAoiTtff, autoAoiTimes, predefinedAoiEnabled, autoAoiEnabled } = data;
 
@@ -164,9 +167,25 @@ function displayMetrics(data: any) {
     ? (saccades.reduce((s: number, a: any) => s + a.velocity, 0) / saccades.length).toFixed(4)
     : '0';
 
+  // Vérifier si des AOI sont actives
+  const hasPredefinedAOI = predefinedAoiEnabled && Object.keys(aoiTimes).length > 0;
+  const hasAutoAOI = autoAoiEnabled && autoAOIs && autoAOIs.length > 0;
+  const hasAnyAOI = hasPredefinedAOI || hasAutoAOI;
+
+  // Afficher/masquer la section AOI
+  if (aoiMetricsSection) {
+    aoiMetricsSection.style.display = hasAnyAOI ? 'block' : 'none';
+  }
+
+  // Nettoyer le conteneur des histogrammes AOI
+  const aoiHistogramsContainer = document.getElementById('aoi-histograms');
+  if (aoiHistogramsContainer) {
+    aoiHistogramsContainer.innerHTML = '';
+  }
+
   // Métriques AOI prédéterminées
   let predefinedAoiMetricsHTML = '';
-  if (predefinedAoiEnabled && Object.keys(aoiTimes).length > 0) {
+  if (hasPredefinedAOI) {
     const totalAOIFixations = Object.values(fixCount).reduce((sum: number, count) => sum + (count as number), 0);
     const totalAOITime = Object.values(aoiTimes).reduce((sum: number, time) => sum + (time as number), 0);
     const avgAOITime = totalAOIFixations > 0 ? totalAOITime / totalAOIFixations : 0;
@@ -175,8 +194,8 @@ function displayMetrics(data: any) {
 
     predefinedAoiMetricsHTML = `
       <div style="grid-column: 1 / -1;">
-        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #28a745; padding-top: 20px;">
-          Métriques AOI prédéterminées
+        <h3 style="margin-top: 0; margin-bottom: 15px; border-bottom: 2px solid #28a745; padding-bottom: 10px;">
+          AOI prédéterminées
         </h3>
         <div style="overflow-x: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
@@ -219,7 +238,7 @@ function displayMetrics(data: any) {
 
   // Métriques AOI automatiques
   let autoAoiMetricsHTML = '';
-  if (autoAoiEnabled && autoAOIs && autoAOIs.length > 0) {
+  if (hasAutoAOI) {
     const aoiIds = autoAOIs.map((aoi: any) => aoi.id);
     const totalAutoAOIFixations = autoAOIs.reduce((sum: number, aoi: any) => sum + aoi.fixationCount, 0);
     const totalAutoAOITime = Object.values(autoAoiTimes).reduce((sum: number, time) => sum + (time as number), 0);
@@ -227,8 +246,8 @@ function displayMetrics(data: any) {
 
     autoAoiMetricsHTML = `
       <div style="grid-column: 1 / -1;">
-        <h3 style="margin-top: 30px; margin-bottom: 15px; border-top: 2px solid #007bff; padding-top: 20px;">
-          Métriques AOI automatiques (${autoAOIs.length} détectée${autoAOIs.length > 1 ? 's' : ''})
+        <h3 style="margin-top: ${hasPredefinedAOI ? '30px' : '0'}; margin-bottom: 15px; border-bottom: 2px solid #007bff; padding-bottom: 10px;">
+          AOI automatiques (${autoAOIs.length} détectée${autoAOIs.length > 1 ? 's' : ''})
         </h3>
         <div style="overflow-x: auto;">
           <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
@@ -268,6 +287,9 @@ function displayMetrics(data: any) {
     `;
   }
 
+  // Remplir le conteneur des métriques AOI
+  aoiMetricsContainer.innerHTML = `${predefinedAoiMetricsHTML}${autoAoiMetricsHTML}`;
+
   // Créer le tableau des fixations
   let fixationsTableHTML = '<div style="grid-column: 1 / -1;"><h3 style="margin-top: 30px; margin-bottom: 10px;">Détails des fixations</h3>';
   fixationsTableHTML += '<div style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; border-radius: 5px;">';
@@ -275,7 +297,7 @@ function displayMetrics(data: any) {
   fixationsTableHTML += '<thead style="position: sticky; top: 0; background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">';
   fixationsTableHTML += '<tr><th style="padding: 8px; text-align: left;">#</th><th style="padding: 8px; text-align: right;">X</th><th style="padding: 8px; text-align: right;">Y</th><th style="padding: 8px; text-align: right;">Durée (ms)</th><th style="padding: 8px; text-align: right;">Latence depuis début (ms)</th><th style="padding: 8px; text-align: right;">% Temps</th></tr>';
   fixationsTableHTML += '</thead><tbody>';
-  
+
   fixations.forEach((fix: any, idx: number) => {
     const duration = fix.endTime - fix.startTime;
     const latency = fix.startTime;
@@ -291,12 +313,8 @@ function displayMetrics(data: any) {
   });
   fixationsTableHTML += '</tbody></table></div></div>';
 
-  metricsContainer.innerHTML = `
-    <div style="grid-column: 1 / -1;">
-      <h3 style="margin-top: 0; margin-bottom: 15px; border-bottom: 2px solid #333; padding-bottom: 10px;">
-        Métriques générales
-      </h3>
-    </div>
+  // Remplir le conteneur des métriques générales
+  generalMetricsContainer.innerHTML = `
     <div class="metric-card">
       <h3>Nombre de fixations</h3>
       <div class="value">${fixStats.count}</div>
@@ -341,17 +359,15 @@ function displayMetrics(data: any) {
       <h3>Centre de gravité</h3>
       <div class="value">(${spatialDist.centerOfGravity.x.toFixed(0)}, ${spatialDist.centerOfGravity.y.toFixed(0)})</div>
     </div>
-    ${predefinedAoiMetricsHTML}
-    ${autoAoiMetricsHTML}
     ${fixationsTableHTML}
   `;
-  
+
   // Créer les histogrammes
   createFixationHistograms(fixations, totalFixationTime);
-  if (predefinedAoiEnabled && Object.keys(aoiTimes).length > 0) {
+  if (hasPredefinedAOI) {
     createPredefinedAOIHistograms(aoiTimes, fixCount);
   }
-  if (autoAoiEnabled && autoAOIs && autoAOIs.length > 0) {
+  if (hasAutoAOI) {
     createAutoAOIHistograms(autoAOIs, autoAoiTimes);
   }
 
@@ -391,7 +407,7 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
 }
 
 function createPredefinedAOIHistograms(aoiTimes: any, fixCount: any) {
-  const container = document.getElementById('fixation-histograms');
+  const container = document.getElementById('aoi-histograms');
   if (!container) return;
 
   // Calculer les proportions de fixations par AOI
@@ -401,16 +417,13 @@ function createPredefinedAOIHistograms(aoiTimes: any, fixCount: any) {
     aoiProportions[aoiId] = totalFixations > 0 ? ((count as number) / totalFixations) * 100 : 0;
   }
 
-  const existingHTML = container.innerHTML;
-  const gridEnd = existingHTML.lastIndexOf('</div>');
-
-  // Ajouter l'histogramme AOI prédéterminées avant la fermeture de la grille
+  // Ajouter l'histogramme AOI prédéterminées
   let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #28a745;">';
   aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI prédéterminée</h4>';
   aoiHTML += '<canvas id="predefined-aoi-proportion-histogram" width="400" height="200"></canvas>';
   aoiHTML += '</div>';
 
-  container.innerHTML = existingHTML.slice(0, gridEnd) + aoiHTML + existingHTML.slice(gridEnd);
+  container.innerHTML += aoiHTML;
 
   setTimeout(() => {
     drawBarChart('predefined-aoi-proportion-histogram', aoiProportions, '% des fixations', '#28a745');
@@ -418,7 +431,7 @@ function createPredefinedAOIHistograms(aoiTimes: any, fixCount: any) {
 }
 
 function createAutoAOIHistograms(autoAOIs: any[], autoAoiTimes: any) {
-  const container = document.getElementById('fixation-histograms');
+  const container = document.getElementById('aoi-histograms');
   if (!container) return;
 
   // Calculer les proportions de fixations par AOI automatique
@@ -428,16 +441,13 @@ function createAutoAOIHistograms(autoAOIs: any[], autoAoiTimes: any) {
     aoiProportions[aoi.id] = totalFixations > 0 ? (aoi.fixationCount / totalFixations) * 100 : 0;
   }
 
-  const existingHTML = container.innerHTML;
-  const gridEnd = existingHTML.lastIndexOf('</div>');
-
-  // Ajouter l'histogramme AOI automatiques avant la fermeture de la grille
+  // Ajouter l'histogramme AOI automatiques
   let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #007bff;">';
   aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI automatique</h4>';
   aoiHTML += '<canvas id="auto-aoi-proportion-histogram" width="400" height="200"></canvas>';
   aoiHTML += '</div>';
 
-  container.innerHTML = existingHTML.slice(0, gridEnd) + aoiHTML + existingHTML.slice(gridEnd);
+  container.innerHTML += aoiHTML;
 
   setTimeout(() => {
     drawBarChart('auto-aoi-proportion-histogram', aoiProportions, '% des fixations', '#007bff');
