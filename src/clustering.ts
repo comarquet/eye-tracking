@@ -1,4 +1,5 @@
 import type { Fixation, Point, PolygonAOI } from "./types.js";
+import { grahamScan } from "./statistics.js";
 
 // ============================================================================
 // ALGORITHME DBSCAN
@@ -97,52 +98,6 @@ export function dbscan(points: Point[], epsilon: number, minPoints: number): Clu
 }
 
 // ============================================================================
-// ENVELOPPE CONVEXE (Graham Scan)
-// ============================================================================
-
-/**
- * Calcule le produit vectoriel de OA et OB
- */
-function cross(O: Point, A: Point, B: Point): number {
-    return (A.x - O.x) * (B.y - O.y) - (A.y - O.y) * (B.x - O.x);
-}
-
-/**
- * Calcule l'enveloppe convexe d'un ensemble de points (algorithme de Graham)
- */
-function convexHull(points: Point[]): Point[] {
-    if (points.length < 3) return [...points];
-
-    // Trier par x, puis par y
-    const sorted = [...points].sort((a, b) => a.x === b.x ? a.y - b.y : a.x - b.x);
-
-    // Construire la partie inférieure
-    const lower: Point[] = [];
-    for (const p of sorted) {
-        while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) {
-            lower.pop();
-        }
-        lower.push(p);
-    }
-
-    // Construire la partie supérieure
-    const upper: Point[] = [];
-    for (let i = sorted.length - 1; i >= 0; i--) {
-        const p = sorted[i];
-        while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) {
-            upper.pop();
-        }
-        upper.push(p);
-    }
-
-    // Retirer le dernier point de chaque moitié (il est répété)
-    lower.pop();
-    upper.pop();
-
-    return [...lower, ...upper];
-}
-
-// ============================================================================
 // DÉTECTION AUTOMATIQUE DES AOI
 // ============================================================================
 
@@ -198,7 +153,7 @@ export function detectAutoAOIs(
         const clusterPoints = clusterFixations.map(f => ({ x: f.x, y: f.y }));
 
         // Calculer l'enveloppe convexe
-        let hull = convexHull(clusterPoints);
+        let hull = grahamScan(clusterPoints);
 
         // Si seulement 2 points, créer un rectangle
         if (hull.length < 3) {
