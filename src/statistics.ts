@@ -1,4 +1,4 @@
-import type { GazePoint, Fixation, Point, PolygonAOI } from "./types.js";
+import type { Fixation, Point } from "./types.js";
 
 // ============================================================================
 // TYPES POUR LES STATISTIQUES
@@ -10,7 +10,7 @@ export type Saccade = {
     distance: number;      // distance euclidienne (px)
     duration: number;      // durée de la saccade (ms)
     velocity: number;      // vitesse moyenne (px/ms)
-    amplitude: number;     // amplitude angulaire (degrés, si distance écran connue)
+    amplitude: number;     // amplitude en pixels (alias de distance)
     direction: number;     // direction en radians (0 = droite, pi/2 = haut)
 };
 
@@ -135,6 +135,20 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
 
     // Centre de gravité (pondéré par la durée)
     const totalDuration = fixations.reduce((sum, f) => sum + (f.endTime - f.startTime), 0);
+
+    // Protection contre division par zéro si toutes les fixations ont une durée nulle
+    if (totalDuration === 0) {
+        // Fallback: moyenne simple non pondérée
+        const cogX = fixations.reduce((sum, f) => sum + f.x, 0) / fixations.length;
+        const cogY = fixations.reduce((sum, f) => sum + f.y, 0) / fixations.length;
+        const points = fixations.map(f => ({ x: f.x, y: f.y }));
+        return {
+            centerOfGravity: { x: cogX, y: cogY },
+            dispersion: 0,
+            coverage: computeConvexHullArea(points)
+        };
+    }
+
     const cogX = fixations.reduce((sum, f) => sum + f.x * (f.endTime - f.startTime), 0) / totalDuration;
     const cogY = fixations.reduce((sum, f) => sum + f.y * (f.endTime - f.startTime), 0) / totalDuration;
 
@@ -162,26 +176,6 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
 // ============================================================================
 // FONCTIONS UTILITAIRES
 // ============================================================================
-
-/**
- * Test point-in-polygon (ray casting algorithm)
- */
-function pointInPolygon(point: Point, vertices: Point[]): boolean {
-    let inside = false;
-
-    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
-        const xi = vertices[i].x, yi = vertices[i].y;
-        const xj = vertices[j].x, yj = vertices[j].y;
-
-        const intersect =
-            (yi > point.y) !== (yj > point.y) &&
-            point.x < ((xj - xi) * (point.y - yi)) / (yj - yi + 0.0000001) + xi;
-
-        if (intersect) inside = !inside;
-    }
-
-    return inside;
-}
 
 /**
  * Calcule l'aire de l'enveloppe convexe (convex hull) d'un ensemble de points
@@ -218,8 +212,8 @@ export function grahamScan(points: Point[]): Point[] {
 
     // Trier les points par angle polaire par rapport au point le plus bas
     const sorted = [...points].sort((a, b) => {
-        if (a === lowest) return -1;
-        if (b === lowest) return 1;
+        if (a.x === lowest.x && a.y === lowest.y) return -1;
+        if (b.x === lowest.x && b.y === lowest.y) return 1;
 
         const angleA = Math.atan2(a.y - lowest.y, a.x - lowest.x);
         const angleB = Math.atan2(b.y - lowest.y, b.x - lowest.x);

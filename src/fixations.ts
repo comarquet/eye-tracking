@@ -92,10 +92,7 @@ export function computeFixationsIDT(
             sumY += p.y;
         } else {
             flushCluster(cluster, minDurationMs, fixations, indexRef);
-            cluster = [];
-            sumX = 0;
-            sumY = 0;
-            cluster.push(p);
+            cluster = [p];
             sumX = p.x;
             sumY = p.y;
         }
@@ -600,8 +597,10 @@ export function computeFixationStatistics(fixations: Fixation[]): FixationStatis
         ? (sortedDurations[mid - 1] + sortedDurations[mid]) / 2
         : sortedDurations[mid];
 
-    // Écart-type
-    const variance = durations.reduce((sum, d) => sum + Math.pow(d - meanDuration, 2), 0) / durations.length;
+    // Écart-type (estimateur sans biais avec N-1)
+    const variance = durations.length > 1
+        ? durations.reduce((sum, d) => sum + Math.pow(d - meanDuration, 2), 0) / (durations.length - 1)
+        : 0;
     const stdDevDuration = Math.sqrt(variance);
 
     return {
