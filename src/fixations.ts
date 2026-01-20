@@ -22,6 +22,38 @@ export type FirstFixationMetrics = {
 };
 
 // ============================================================================
+// UTILITAIRE COMMUN POUR LES ALGORITHMES DE FIXATION
+// ============================================================================
+
+/**
+ * Fonction utilitaire pour finaliser un cluster de points et créer une fixation
+ * si la durée minimale est atteinte.
+ *
+ * @param cluster Le cluster de points à traiter
+ * @param minDurationMs Durée minimale en ms pour créer une fixation
+ * @param fixations Tableau de fixations à remplir
+ * @param indexRef Objet contenant l'index courant (passé par référence)
+ */
+function flushCluster(
+    cluster: GazePoint[],
+    minDurationMs: number,
+    fixations: Fixation[],
+    indexRef: { value: number }
+): void {
+    if (cluster.length === 0) return;
+
+    const startTime = cluster[0].t;
+    const endTime = cluster[cluster.length - 1].t;
+    const duration = endTime - startTime;
+
+    if (duration >= minDurationMs) {
+        const cx = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length;
+        const cy = cluster.reduce((sum, p) => sum + p.y, 0) / cluster.length;
+        fixations.push({ x: cx, y: cy, startTime, endTime, index: indexRef.value++ });
+    }
+}
+
+// ============================================================================
 // ALGORITHME I-DT
 // ============================================================================
 
@@ -38,24 +70,7 @@ export function computeFixationsIDT(
     let cluster: GazePoint[] = [];
     let sumX = 0;
     let sumY = 0;
-    let index = 1;
-
-    const flushCluster = () => {
-        if (cluster.length === 0) return;
-        const startTime = cluster[0].t;
-        const endTime = cluster[cluster.length - 1].t;
-        const duration = endTime - startTime; // Déjà en ms
-
-        if (duration >= minDurationMs) {
-            const cx = sumX / cluster.length;
-            const cy = sumY / cluster.length;
-            fixations.push({ x: cx, y: cy, startTime, endTime, index: index++ });
-        }
-
-        cluster = [];
-        sumX = 0;
-        sumY = 0;
-    };
+    const indexRef = { value: 1 };
 
     for (const p of sorted) {
         if (cluster.length === 0) {
@@ -76,14 +91,17 @@ export function computeFixationsIDT(
             sumX += p.x;
             sumY += p.y;
         } else {
-            flushCluster();
+            flushCluster(cluster, minDurationMs, fixations, indexRef);
+            cluster = [];
+            sumX = 0;
+            sumY = 0;
             cluster.push(p);
             sumX = p.x;
             sumY = p.y;
         }
     }
 
-    flushCluster();
+    flushCluster(cluster, minDurationMs, fixations, indexRef);
     return fixations;
 }
 
@@ -101,22 +119,7 @@ export function computeFixationsIVT(
     const sorted = [...points].sort((a, b) => a.t - b.t);
     const fixations: Fixation[] = [];
     let cluster: GazePoint[] = [];
-    let index = 1;
-
-    const flushCluster = () => {
-        if (cluster.length === 0) return;
-        const startTime = cluster[0].t;
-        const endTime = cluster[cluster.length - 1].t;
-        const duration = endTime - startTime; // Déjà en ms
-
-        if (duration >= minDurationMs) {
-            const cx = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length;
-            const cy = cluster.reduce((sum, p) => sum + p.y, 0) / cluster.length;
-            fixations.push({ x: cx, y: cy, startTime, endTime, index: index++ });
-        }
-
-        cluster = [];
-    };
+    const indexRef = { value: 1 };
 
     for (let i = 0; i < sorted.length; i++) {
         const p = sorted[i];
@@ -141,12 +144,13 @@ export function computeFixationsIVT(
         if (velocity <= velocityThreshold) {
             cluster.push(p);
         } else {
-            flushCluster();
+            flushCluster(cluster, minDurationMs, fixations, indexRef);
+            cluster = [];
             cluster.push(p);
         }
     }
 
-    flushCluster();
+    flushCluster(cluster, minDurationMs, fixations, indexRef);
     return fixations;
 }
 
@@ -542,22 +546,7 @@ export function computeFixationsHMM(
     // On considère qu'un point fait partie d'une fixation si son état sortant est 0 (Fixation)
     const fixations: Fixation[] = [];
     let cluster: GazePoint[] = [];
-    let index = 1;
-
-    const flushCluster = () => {
-        if (cluster.length === 0) return;
-        const startTime = cluster[0].t;
-        const endTime = cluster[cluster.length - 1].t;
-        const duration = endTime - startTime;
-
-        if (duration >= minDurationMs) {
-            const cx = cluster.reduce((sum, p) => sum + p.x, 0) / cluster.length;
-            const cy = cluster.reduce((sum, p) => sum + p.y, 0) / cluster.length;
-            fixations.push({ x: cx, y: cy, startTime, endTime, index: index++ });
-        }
-
-        cluster = [];
-    };
+    const indexRef = { value: 1 };
 
     for (let i = 0; i < states.length; i++) {
         const state = states[i];
@@ -571,11 +560,12 @@ export function computeFixationsHMM(
             cluster.push(point);
         } else {
             // Saccade
-            flushCluster();
+            flushCluster(cluster, minDurationMs, fixations, indexRef);
+            cluster = [];
         }
     }
 
-    flushCluster();
+    flushCluster(cluster, minDurationMs, fixations, indexRef);
     return fixations;
 }
 

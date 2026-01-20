@@ -1,0 +1,61 @@
+/*-- scss:defaults --*/
+
+// Couleurs principales
+$primary: #3498db;
+$secondary: #95a5a6;
+$success: #2ecc71;
+$info: #3498db;
+$warning: #f39c12;
+$danger: #e74c3c;
+$light: #ecf0f1;
+$dark: #2c3e50;
+
+// Typographie
+$font-family-sans-serif: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+$font-family-monospace: 'Fira Code', 'Consolas', 'Monaco', monospace;
+$font-size-base: 1rem;
+$line-height-base: 1.7;
+
+// Headings
+$headings-font-weight: 600;
+$headings-color: $dark;
+
+// Links
+$link-color: $primary;
+$link-hover-color: darken($primary, 15%);
+
+// Code
+$code-bg: #f1f3f5;
+$code-color: #e83e8c;
+$pre-color: #212529;
+
+// TOC
+$toc-font-size: 0.95rem;
+$toc-active-border: 3px solid $primary;
+
+/*-- scss:rules --*/
+
+// Personnalisation supplémentaire
+.quarto-title-block {
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  color: white !important;
+  padding: 3rem 2rem !important;
+  border-radius: 0 !important;
+  margin: 0 0 2rem 0 !important;
+  border: none !important;
+
+  * {
+    color: white !important;
+    border: none !important;
+  }
+}
+
+
+// Style des équations
+.math.display {
+  margin: 0.5rem 0;
+  padding: 0;
+  background-color: transparent;
+  border-left: none;
+  border-radius: 0;
+}
