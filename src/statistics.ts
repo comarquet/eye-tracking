@@ -11,7 +11,7 @@ export type Saccade = {
     duration: number;      // durée de la saccade (ms)
     velocity: number;      // vitesse moyenne (px/ms)
     amplitude: number;     // amplitude angulaire (degrés, si distance écran connue)
-    direction: number;     // direction en radians (0 = droite, π/2 = haut)
+    direction: number;     // direction en radians (0 = droite, pi/2 = haut)
 };
 
 

@@ -216,8 +216,8 @@ function initializeHMM(velocities: number[], initialThreshold: number): HMMModel
 }
 
 /**
- * Algorithme Forward pour calculer les probabilités α
- * α[t][i] = P(O1...Ot, qt=i | λ)
+ * Algorithme Forward pour calculer les probabilités alpha
+ * alpha[t][i] = P(O1...Ot, qt=i | lambda)
  * Retourne aussi les facteurs de scaling pour le calcul de la log-vraisemblance
  */
 function forward(observations: number[], model: HMMModel): { alpha: number[][], scalingFactors: number[] } {
@@ -262,7 +262,7 @@ function forward(observations: number[], model: HMMModel): { alpha: number[][], 
 
 /**
  * Calcule la log-vraisemblance du modèle pour les observations données
- * log P(O|λ) = Σ log(c_t) où c_t sont les facteurs de normalisation
+ * log P(O|lambda) = sum log(c_t) où c_t sont les facteurs de normalisation
  */
 function computeLogLikelihood(observations: number[], model: HMMModel): number {
     const { scalingFactors } = forward(observations, model);
@@ -278,8 +278,8 @@ function computeLogLikelihood(observations: number[], model: HMMModel): number {
 }
 
 /**
- * Algorithme Backward pour calculer les probabilités β
- * β[t][i] = P(Ot+1...OT | qt=i, λ)
+ * Algorithme Backward pour calculer les probabilités beta
+ * beta[t][i] = P(Ot+1...OT | qt=i, lambda)
  * Utilise les scalingFactors du forward pour une normalisation cohérente
  */
 function backward(observations: number[], model: HMMModel, scalingFactors: number[]): number[][] {
@@ -324,7 +324,7 @@ function baumWelch(observations: number[], model: HMMModel, iterations: number =
         const { alpha, scalingFactors } = forward(observations, currentModel);
         const beta = backward(observations, currentModel, scalingFactors);
 
-        // Calculer γ[t][i] = P(qt=i | O, λ)
+        // Calculer gamma[t][i] = P(qt=i | O, lambda)
         const gamma: number[][] = Array.from({ length: T }, () => [0, 0]);
         for (let t = 0; t < T; t++) {
             const sum = alpha[t][0] * beta[t][0] + alpha[t][1] * beta[t][1];
@@ -337,7 +337,7 @@ function baumWelch(observations: number[], model: HMMModel, iterations: number =
             }
         }
 
-        // Calculer ξ[t][i][j] = P(qt=i, qt+1=j | O, λ)
+        // Calculer xi[t][i][j] = P(qt=i, qt+1=j | O, lambda)
         const xi: number[][][] = Array.from({ length: T - 1 }, () => [[0, 0], [0, 0]]);
         for (let t = 0; t < T - 1; t++) {
             let denom = 0;
@@ -420,9 +420,9 @@ function viterbi(observations: number[], model: HMMModel): number[] {
     const T = observations.length;
     if (T === 0) return [];
 
-    // δ[t][i] = max P(q1...qt-1, qt=i, O1...Ot | λ)
+    // delta[t][i] = max P(q1...qt-1, qt=i, O1...Ot | lambda)
     const delta: number[][] = Array.from({ length: T }, () => [0, 0]);
-    // ψ[t][i] = argmax pour backtracking
+    // psi[t][i] = argmax pour backtracking
     const psi: number[][] = Array.from({ length: T }, () => [0, 0]);
 
     // Initialisation (en log pour éviter les underflows)
