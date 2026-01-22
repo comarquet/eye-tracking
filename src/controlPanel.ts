@@ -4,14 +4,19 @@ import {
   type ParameterConfig
 } from "./parametersManager.js";
 
+export interface ControlPanelOptions {
+  onExport?: () => void;
+}
+
 export class ControlPanel {
   private container: HTMLElement;
   private paramsManager: ParametersManager;
   private sliders: Map<keyof AlgorithmParameters, HTMLInputElement>;
   private valueDisplays: Map<keyof AlgorithmParameters, HTMLSpanElement>;
   private sidebar: HTMLElement | null;
+  private onExport: (() => void) | null = null;
 
-  constructor(containerId: string) {
+  constructor(containerId: string, options?: ControlPanelOptions) {
     const container = document.getElementById(containerId);
     if (!container) {
       throw new Error(`Élément ${containerId} introuvable`);
@@ -21,6 +26,7 @@ export class ControlPanel {
     this.sliders = new Map();
     this.valueDisplays = new Map();
     this.sidebar = document.querySelector('.sidebar');
+    this.onExport = options?.onExport || null;
 
     this.render();
     this.attachEventListeners();
@@ -46,6 +52,9 @@ export class ControlPanel {
             </select>
             <button id="reset-params" class="reset-button" title="Réinitialiser aux valeurs par défaut">
               Réinitialiser
+            </button>
+            <button id="export-json" class="export-button" title="Exporter les métriques en JSON" disabled>
+              Exporter JSON
             </button>
           </div>
         </div>
@@ -227,6 +236,14 @@ export class ControlPanel {
         }
       });
     }
+
+    // Event listener pour le bouton d'export JSON
+    const exportButton = document.getElementById('export-json');
+    if (exportButton) {
+      exportButton.addEventListener('click', () => {
+        this.onExport?.();
+      });
+    }
   }
 
   public updateSliders(): void {
@@ -267,7 +284,7 @@ export class ControlPanel {
   public toggle(): void {
     if (this.sidebar) {
       this.sidebar.classList.toggle('collapsed');
-      
+
       const toggleButton = document.getElementById('toggle-panel');
       if (toggleButton) {
         // Quand sidebar n'est PAS collapsed (ouvert), le bouton doit être en position "panel-open"
@@ -277,6 +294,13 @@ export class ControlPanel {
           toggleButton.classList.add('panel-open');
         }
       }
+    }
+  }
+
+  public setExportEnabled(enabled: boolean): void {
+    const btn = document.getElementById('export-json') as HTMLButtonElement;
+    if (btn) {
+      btn.disabled = !enabled;
     }
   }
 }

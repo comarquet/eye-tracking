@@ -21,7 +21,14 @@ import {
 } from "./statistics.js";
 import { ParametersManager } from "./parametersManager.js";
 import { ControlPanel } from "./controlPanel.js";
+import { buildExportData, downloadJson, generateFilename } from "./export.js";
 import type { PolygonAOI } from "./types.js";
+
+// Variables pour stocker les données d'export
+let lastComputedMetrics: any = null;
+let currentImageId: string = '';
+let currentAlgorithm: string = 'IDT';
+let controlPanelInstance: ControlPanel | null = null;
 
 /**
  * Renomme les AOI prédéterminées en AOIp1, AOIp2, etc.
@@ -35,6 +42,10 @@ function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
 
 async function processImage(imageId: string) {
   try {
+    currentImageId = imageId;
+    const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
+    currentAlgorithm = algorithmSelect.value;
+
     const imagePath = `./images/${imageId}.jpeg`;
     const rawDataPath = `./data/${imageId}_raw.csv`;
 
@@ -56,8 +67,7 @@ async function processImage(imageId: string) {
 
     renderHeatmap(points, params.heatmapRadius, params.heatmapSigma, params.heatmapGamma);
 
-    const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
-    const algorithm = algorithmSelect.value;
+    const algorithm = currentAlgorithm;
 
     let fixations;
     if (algorithm === "IVT") {
@@ -152,6 +162,14 @@ async function processImage(imageId: string) {
 }
 
 function displayMetrics(data: any) {
+  // Stocker les métriques pour l'export
+  lastComputedMetrics = data;
+
+  // Activer le bouton d'export
+  if (controlPanelInstance) {
+    controlPanelInstance.setExportEnabled(true);
+  }
+
   const aoiMetricsContainer = document.getElementById("aoi-metrics-display");
   const generalMetricsContainer = document.getElementById("general-metrics-display");
   const aoiMetricsSection = document.getElementById("aoi-metrics-section");
@@ -765,12 +783,20 @@ function drawProportionBarChart(canvasId: string, data: number[], yLabel: string
   ctx.restore();
 }
 
+function handleExport(): void {
+  if (!lastComputedMetrics) return;
+  const params = ParametersManager.getInstance().getAll();
+  const exportData = buildExportData(lastComputedMetrics, currentImageId, currentAlgorithm, params);
+  downloadJson(exportData, generateFilename(currentImageId));
+}
+
 async function main() {
   const imageSelect = document.getElementById("image-select") as HTMLSelectElement;
   const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
 
-  // Initialiser le panneau de contrôle
-  const controlPanel = new ControlPanel('control-panel-container');
+  // Initialiser le panneau de contrôle avec le callback d'export
+  const controlPanel = new ControlPanel('control-panel-container', { onExport: handleExport });
+  controlPanelInstance = controlPanel;
 
   // Bouton toggle pour afficher/cacher le panneau
   const toggleButton = document.getElementById('toggle-panel');
@@ -794,6 +820,7 @@ async function main() {
 
   algorithmSelect.addEventListener("change", async () => {
     const algorithm = algorithmSelect.value as 'IDT' | 'IVT' | 'HMM';
+    currentAlgorithm = algorithm;
     controlPanel.updateForAlgorithm(algorithm);
 
     const imageId = imageSelect.value;
