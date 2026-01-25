@@ -162,10 +162,6 @@ function createAOIMetricsTableHTML(
   getTotalTime: (id: string) => number,
   getTTFF: (id: string) => number | null
 ): string {
-  const totalFixations = aoiIds.reduce((sum, id) => sum + getFixationCount(id), 0);
-  const totalTime = aoiIds.reduce((sum, id) => sum + getTotalTime(id), 0);
-  const avgTime = totalFixations > 0 ? totalTime / totalFixations : 0;
-
   return `
     <div style="grid-column: 1 / -1;">
       <h3 style="margin-top: ${config.marginTop}; margin-bottom: 15px; border-bottom: 2px solid ${config.headerColor}; padding-bottom: 10px;">
@@ -205,9 +201,6 @@ function createAOIMetricsTableHTML(
             </tr>
           </tbody>
         </table>
-        <div style="margin-top: 10px; padding: 10px; background: #f8f9fa; border-radius: 5px;">
-          <strong>Totaux:</strong> ${totalFixations} fixations | ${totalTime.toFixed(0)} ms total | ${avgTime.toFixed(0)} ms/fixation en moyenne
-        </div>
       </div>
     </div>
   `;
