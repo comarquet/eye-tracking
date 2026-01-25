@@ -1,11 +1,10 @@
 import { loadRawGazeData, buildExportData, downloadJson, generateFilename } from "./data.js";
-import { waitForImage, drawConvexHullForPoints, drawConvexHullForFixations, drawPolygonAOIs } from "./canvasUtils.js";
+import { waitForImage, drawConvexHullForPoints, drawConvexHullForFixations, drawPolygonAOIs, drawFixations } from "./canvasUtils.js";
 import { renderHeatmap } from "./heatmap.js";
 import {
   computeFixationsIDT,
   computeFixationsIVT,
   computeFixationsHMM,
-  drawFixations,
   computeFixationStatistics,
   computeFirstFixation,
   computeFixationCountPerAOI

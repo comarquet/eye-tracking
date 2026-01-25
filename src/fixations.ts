@@ -1,5 +1,4 @@
 import type { GazePoint, Fixation, Point, PolygonAOI } from "./types.js";
-import { setupCanvas } from "./canvasUtils.js";
 import { pointInPolygon } from "./aoi.js";
 
 // ============================================================================
@@ -672,69 +671,4 @@ export function computeFixationCountPerAOI(
     }
 
     return results;
-}
-
-// ============================================================================
-// FONCTIONS UTILITAIRES
-// ============================================================================
-
-export function drawFixations(fixations: Fixation[]): void {
-    const canvas = setupCanvas("stimulus-fix", "fixations");
-    const ctx = canvas.getContext("2d");
-    if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D du canvas fixations");
-        return;
-    }
-
-    const img = document.getElementById("stimulus-fix") as HTMLImageElement;
-    // Calculer le scale basé sur les dimensions naturelles de l'image
-    const scaleX = canvas.width / img.naturalWidth;
-    const scaleY = canvas.height / img.naturalHeight;
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Clipper le dessin aux dimensions du canvas
-    ctx.save();
-    ctx.beginPath();
-    ctx.rect(0, 0, canvas.width, canvas.height);
-    ctx.clip();
-
-    ctx.lineWidth = 2;
-    ctx.font = "16px sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-
-    for (let i = 0; i < fixations.length; i++) {
-        const f = fixations[i];
-
-        const duration = f.endTime - f.startTime;
-        const baseRadius = 10;
-        const radius = baseRadius + duration / 50;
-
-        const scaledX = f.x * scaleX;
-        const scaledY = f.y * scaleY;
-
-        if (i > 0) {
-            const prev = fixations[i - 1];
-            const prevScaledX = prev.x * scaleX;
-            const prevScaledY = prev.y * scaleY;
-            ctx.beginPath();
-            ctx.moveTo(prevScaledX, prevScaledY);
-            ctx.lineTo(scaledX, scaledY);
-            ctx.strokeStyle = "rgba(255, 200, 0, 0.9)";
-            ctx.stroke();
-        }
-
-        ctx.beginPath();
-        ctx.arc(scaledX, scaledY, radius, 0, Math.PI * 2);
-        ctx.fillStyle = "rgba(255, 165, 0, 0.7)";
-        ctx.fill();
-        ctx.strokeStyle = "rgba(255, 140, 0, 1)";
-        ctx.stroke();
-
-        ctx.fillStyle = "#000";
-        ctx.fillText(String(f.index), scaledX, scaledY);
-    }
-
-    ctx.restore();
 }
