@@ -8,12 +8,18 @@ import {
   drawFixations,
   computeFixationStatistics,
   computeFirstFixation,
-  computeTimeToFirstFixationPerAOI,
   computeFixationCountPerAOI
 } from "./fixations.js";
-import { drawPolygonAOIs, computePolygonAOITimes, drawAOIHistogram } from "./aoi.js";
+import { 
+  drawPolygonAOIs, 
+  computeAOITimes,
+  computeTimeToFirstFixationPerAOI, 
+  drawAOIHistogram, 
+  renamePredefinedAOIs,
+  detectAutoAOIs,
+  type AutoAOI
+} from "./aoi.js";
 import { POLYGON_AOIS_MAP } from "./config.js";
-import { detectAutoAOIs, drawAutoAOIs, computeTimeToFirstFixationForAutoAOI, computeAutoAOITimes } from "./clustering.js";
 import {
   computeSaccades,
   computeScanpathMetrics,
@@ -29,16 +35,6 @@ let lastComputedMetrics: any = null;
 let currentImageId: string = '';
 let currentAlgorithm: string = 'IDT';
 let controlPanelInstance: ControlPanel | null = null;
-
-/**
- * Renomme les AOI prédéterminées en AOIp1, AOIp2, etc.
- */
-function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
-  return aois.map((aoi, index) => ({
-    ...aoi,
-    id: `AOIp${index + 1}`
-  }));
-}
 
 async function processImage(imageId: string) {
   try {
@@ -98,11 +94,11 @@ async function processImage(imageId: string) {
 
     // Dessiner les AOI prédéterminées si activées
     if (params.predefinedAoiEnabled) {
-      drawPolygonAOIs(POLYGON_AOIS);
+      drawPolygonAOIs(POLYGON_AOIS, undefined, undefined, { clearCanvas: false });
     }
 
     // Détection automatique des AOI si activée
-    let autoAOIs: ReturnType<typeof detectAutoAOIs> = [];
+    let autoAOIs: AutoAOI[] = [];
     if (params.autoAoiEnabled) {
       autoAOIs = detectAutoAOIs(
         fixations,
@@ -110,12 +106,11 @@ async function processImage(imageId: string) {
         params.dbscanMinPoints,
         params.aoiPadding
       );
-      // Dessiner sur les deux canvas (fixations et heatmap)
-      drawAutoAOIs(autoAOIs, "aoi-fix", "stimulus-fix");
-      drawAutoAOIs(autoAOIs, "aoi-heat", "stimulus-heat");
+      drawPolygonAOIs(autoAOIs, "aoi-fix", "stimulus-fix", { isDashed: true, clearCanvas: false });
+      drawPolygonAOIs(autoAOIs, "aoi-heat", "stimulus-heat", { isDashed: true, clearCanvas: false });
     }
 
-    const aoiTimes = params.predefinedAoiEnabled ? computePolygonAOITimes(fixations, POLYGON_AOIS) : {};
+    const aoiTimes = params.predefinedAoiEnabled ? computeAOITimes(fixations, POLYGON_AOIS) : {};
 
     const totalFixationTime = fixations.reduce(
       (sum, f) => sum + (f.endTime - f.startTime),
@@ -135,8 +130,8 @@ async function processImage(imageId: string) {
     const fixCount = params.predefinedAoiEnabled ? computeFixationCountPerAOI(fixations, POLYGON_AOIS) : {};
 
     // Calculer les métriques pour les AOI automatiques
-    const autoAoiTtff = params.autoAoiEnabled && autoAOIs.length > 0 ? computeTimeToFirstFixationForAutoAOI(fixations, autoAOIs) : {};
-    const autoAoiTimes = params.autoAoiEnabled && autoAOIs.length > 0 ? computeAutoAOITimes(fixations, autoAOIs) : {};
+    const autoAoiTtff = params.autoAoiEnabled && autoAOIs.length > 0 ? computeTimeToFirstFixationPerAOI(fixations, autoAOIs) : {};
+    const autoAoiTimes = params.autoAoiEnabled && autoAOIs.length > 0 ? computeAOITimes(fixations, autoAOIs) : {};
 
     // Affichage des métriques sur la page
     displayMetrics({

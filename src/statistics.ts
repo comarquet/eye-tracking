@@ -36,7 +36,6 @@ export type SpatialDistribution = {
 
 /**
  * Détecte les saccades entre fixations consécutives
- * Une saccade est le mouvement rapide entre deux fixations
  */
 export function computeSaccades(fixations: Fixation[]): Saccade[] {
     const saccades: Saccade[] = [];

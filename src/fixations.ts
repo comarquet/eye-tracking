@@ -1,5 +1,6 @@
 import type { GazePoint, Fixation, Point, PolygonAOI } from "./types.js";
 import { setupCanvas } from "./canvasUtils.js";
+import { pointInPolygon } from "./aoi.js";
 
 // ============================================================================
 // TYPES POUR LES FIXATIONS
@@ -649,56 +650,6 @@ export function computeFirstFixation(
 }
 
 /**
- * Calcule la densité de fixations dans une grille
- * Utile pour créer des heatmaps ou analyser la distribution spatiale
- */
-export function computeFixationDensityGrid(
-    fixations: Fixation[],
-    width: number,
-    height: number,
-    cellSize: number = 50
-): number[][] {
-    const cols = Math.ceil(width / cellSize);
-    const rows = Math.ceil(height / cellSize);
-    const grid: number[][] = Array.from({ length: rows }, () => Array(cols).fill(0));
-
-    for (const f of fixations) {
-        const col = Math.floor(f.x / cellSize);
-        const row = Math.floor(f.y / cellSize);
-        if (row >= 0 && row < rows && col >= 0 && col < cols) {
-            grid[row][col] += f.endTime - f.startTime; // Pondéré par durée
-        }
-    }
-
-    return grid;
-}
-
-/**
- * Calcule le temps avant la première fixation dans chaque AOI
- */
-export function computeTimeToFirstFixationPerAOI(
-    fixations: Fixation[],
-    aoiList: PolygonAOI[]
-): Record<string, number | null> {
-    const results: Record<string, number | null> = {};
-
-    for (const aoi of aoiList) {
-        results[aoi.id] = null; // null = jamais fixé
-    }
-
-    for (const f of fixations) {
-        const p: Point = { x: f.x, y: f.y };
-        for (const aoi of aoiList) {
-            if (results[aoi.id] === null && pointInPolygon(p, aoi.vertices)) {
-                results[aoi.id] = f.startTime;
-            }
-        }
-    }
-
-    return results;
-}
-
-/**
  * Compte le nombre de fixations par AOI
  */
 export function computeFixationCountPerAOI(
@@ -726,26 +677,6 @@ export function computeFixationCountPerAOI(
 // ============================================================================
 // FONCTIONS UTILITAIRES
 // ============================================================================
-
-/**
- * Test point-in-polygon (ray casting algorithm)
- */
-function pointInPolygon(point: Point, vertices: Point[]): boolean {
-    let inside = false;
-
-    for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
-        const xi = vertices[i].x, yi = vertices[i].y;
-        const xj = vertices[j].x, yj = vertices[j].y;
-
-        const intersect =
-            (yi > point.y) !== (yj > point.y) &&
-            point.x < ((xj - xi) * (point.y - yi)) / (yj - yi + 0.0000001) + xi;
-
-        if (intersect) inside = !inside;
-    }
-
-    return inside;
-}
 
 export function drawFixations(fixations: Fixation[]): void {
     const canvas = setupCanvas("stimulus-fix", "fixations");

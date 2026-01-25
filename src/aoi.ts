@@ -1,7 +1,8 @@
 import type { Fixation, Point, PolygonAOI } from "./types.js";
 import { setupCanvas } from "./canvasUtils.js";
+import { grahamScan } from "./statistics.js";
 
-function pointInPolygon(point: Point, vertices: Point[]): boolean {
+export function pointInPolygon(point: Point, vertices: Point[]): boolean {
     let inside = false;
 
     for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
@@ -19,7 +20,7 @@ function pointInPolygon(point: Point, vertices: Point[]): boolean {
     return inside;
 }
 
-export function computePolygonAOITimes(
+export function computeAOITimes(
     fixations: Fixation[],
     aoiList: PolygonAOI[]
 ): Record<string, number> {
@@ -43,12 +44,8 @@ export function computePolygonAOITimes(
     return results;
 }
 
-/**
- * Trouve la première fixation qui tombe dans une AOI et retourne le nom de l'AOI
- * @param fixations Liste des fixations
- * @param aoiList Liste des AOIs
- * @returns Le nom de l'AOI de la première fixation, ou null si aucune fixation ne tombe dans une AOI
- */
+export const computePolygonAOITimes = computeAOITimes;
+
 export function findFirstFixationInAOI(
     fixations: Fixation[],
     aoiList: PolygonAOI[]
@@ -64,12 +61,64 @@ export function findFirstFixationInAOI(
     return null;
 }
 
-export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
-    const canvasIds = ["aoi-fix", "aoi-heat"];
-    const imageIds = ["stimulus-fix", "stimulus-heat"];
+export function computeTimeToFirstFixationPerAOI(
+    fixations: Fixation[],
+    aoiList: PolygonAOI[]
+): Record<string, number | null> {
+    const results: Record<string, number | null> = {};
+
+    for (const aoi of aoiList) {
+        results[aoi.id] = null;
+    }
+
+    for (const f of fixations) {
+        const p: Point = { x: f.x, y: f.y };
+        for (const aoi of aoiList) {
+            if (results[aoi.id] === null && pointInPolygon(p, aoi.vertices)) {
+                results[aoi.id] = f.startTime;
+            }
+        }
+    }
+
+    return results;
+}
+
+export type DrawAOIOptions = {
+    isDashed?: boolean;
+    colors?: Array<{ fill: string; stroke: string }>;
+    clearCanvas?: boolean;
+};
+
+export function drawPolygonAOIs(
+    aoiList: PolygonAOI[], 
+    canvasId?: string, 
+    imageId?: string, 
+    options: DrawAOIOptions = {}
+): void {
+    const canvasIds = canvasId ? [canvasId] : ["aoi-fix", "aoi-heat"];
+    const imageIds = imageId ? [imageId] : ["stimulus-fix", "stimulus-heat"];
+    
+    const defaultColors = options.colors || [
+        { fill: "rgba(153, 255, 153, 0.30)", stroke: "rgba(204, 102, 0, 0.9)" }
+    ];
+
+    const autoColors = [
+        { fill: "rgba(255, 99, 132, 0.25)", stroke: "rgba(255, 99, 132, 0.9)" },
+        { fill: "rgba(54, 162, 235, 0.25)", stroke: "rgba(54, 162, 235, 0.9)" },
+        { fill: "rgba(255, 206, 86, 0.25)", stroke: "rgba(255, 206, 86, 0.9)" },
+        { fill: "rgba(75, 192, 192, 0.25)", stroke: "rgba(75, 192, 192, 0.9)" },
+        { fill: "rgba(153, 102, 255, 0.25)", stroke: "rgba(153, 102, 255, 0.9)" },
+        { fill: "rgba(255, 159, 64, 0.25)", stroke: "rgba(255, 159, 64, 0.9)" },
+        { fill: "rgba(199, 199, 199, 0.25)", stroke: "rgba(199, 199, 199, 0.9)" },
+        { fill: "rgba(83, 102, 255, 0.25)", stroke: "rgba(83, 102, 255, 0.9)" }
+    ];
+
+    const colors = options.isDashed ? autoColors : defaultColors;
+    const shouldClear = options.clearCanvas !== false;
     
     for (let i = 0; i < canvasIds.length; i++) {
-        const canvas = setupCanvas(imageIds[i], canvasIds[i]);
+        // Ne pas redimensionner le canvas si on ne veut pas l'effacer
+        const canvas = setupCanvas(imageIds[i], canvasIds[i], shouldClear);
         const ctx = canvas.getContext("2d");
         if (!ctx) {
             console.error(`Impossible d'obtenir le contexte 2D pour ${canvasIds[i]}`);
@@ -77,25 +126,28 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
         }
 
         const img = document.getElementById(imageIds[i]) as HTMLImageElement;
-        // Calculer le scale basé sur les dimensions naturelles de l'image
         const scaleX = canvas.width / img.naturalWidth;
         const scaleY = canvas.height / img.naturalHeight;
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        if (shouldClear) {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        }
 
-        // Clipper le dessin aux dimensions du canvas
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, 0, canvas.width, canvas.height);
         ctx.clip();
 
-        ctx.lineWidth = 2;
+        ctx.lineWidth = options.isDashed ? 3 : 2;
         ctx.font = "16px sans-serif";
         ctx.textBaseline = "top";
 
-        for (const aoi of aoiList) {
+        for (let aoiIdx = 0; aoiIdx < aoiList.length; aoiIdx++) {
+            const aoi = aoiList[aoiIdx];
             const vertices = aoi.vertices;
             if (vertices.length < 3) continue;
+
+            const color = colors[aoiIdx % colors.length];
 
             ctx.beginPath();
             ctx.moveTo(vertices[0].x * scaleX, vertices[0].y * scaleY);
@@ -104,13 +156,16 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
             }
             ctx.closePath();
 
-            ctx.fillStyle = "rgba(153, 255, 153, 0.30)";
+            ctx.fillStyle = color.fill;
             ctx.fill();
 
-            ctx.strokeStyle = "rgba(204, 102, 0, 0.9)";
+            ctx.strokeStyle = color.stroke;
+            if (options.isDashed) {
+                ctx.setLineDash([8, 4]);
+            }
             ctx.stroke();
+            ctx.setLineDash([]);
 
-            // Dessiner le label avec le nom de l'AOI
             const centerX = vertices.reduce((sum, v) => sum + v.x, 0) / vertices.length * scaleX;
             const centerY = vertices.reduce((sum, v) => sum + v.y, 0) / vertices.length * scaleY;
 
@@ -121,11 +176,9 @@ export function drawPolygonAOIs(aoiList: PolygonAOI[]): void {
             const labelText = aoi.id;
             const textWidth = ctx.measureText(labelText).width;
 
-            // Fond du label
             ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
             ctx.fillRect(centerX - textWidth / 2 - 8, centerY - 12, textWidth + 16, 24);
 
-            // Texte
             ctx.fillStyle = "#fff";
             ctx.fillText(labelText, centerX, centerY);
         }
@@ -250,4 +303,184 @@ export function drawAOIHistogram(
         canvas.width / 2,
         2
     );
+}
+
+export function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
+    return aois.map((aoi, index) => ({
+        ...aoi,
+        id: `AOIp${index + 1}`
+    }));
+}
+
+// ============================================================================
+// ALGORITHME DBSCAN POUR DÉTECTION AUTOMATIQUE DES AOI
+// ============================================================================
+
+type ClusterLabel = number;
+
+function euclideanDistance(p1: Point, p2: Point): number {
+    const dx = p1.x - p2.x;
+    const dy = p1.y - p2.y;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+function regionQuery(points: Point[], pointIdx: number, epsilon: number): number[] {
+    const neighbors: number[] = [];
+    const p = points[pointIdx];
+
+    for (let i = 0; i < points.length; i++) {
+        if (euclideanDistance(p, points[i]) <= epsilon) {
+            neighbors.push(i);
+        }
+    }
+
+    return neighbors;
+}
+
+export function dbscan(points: Point[], epsilon: number, minPoints: number): ClusterLabel[] {
+    const n = points.length;
+    const labels: ClusterLabel[] = new Array(n).fill(-2);
+    let clusterId = 0;
+
+    for (let i = 0; i < n; i++) {
+        if (labels[i] !== -2) continue;
+
+        const neighbors = regionQuery(points, i, epsilon);
+
+        if (neighbors.length < minPoints) {
+            labels[i] = -1;
+            continue;
+        }
+
+        labels[i] = clusterId;
+
+        const seedSet = [...neighbors];
+        let j = 0;
+
+        while (j < seedSet.length) {
+            const q = seedSet[j];
+
+            if (labels[q] === -1) {
+                labels[q] = clusterId;
+            }
+
+            if (labels[q] !== -2) {
+                j++;
+                continue;
+            }
+
+            labels[q] = clusterId;
+
+            const qNeighbors = regionQuery(points, q, epsilon);
+
+            if (qNeighbors.length >= minPoints) {
+                for (const neighbor of qNeighbors) {
+                    if (!seedSet.includes(neighbor)) {
+                        seedSet.push(neighbor);
+                    }
+                }
+            }
+
+            j++;
+        }
+
+        clusterId++;
+    }
+
+    return labels;
+}
+
+export type AutoAOI = PolygonAOI & {
+    fixationCount: number;
+    totalDuration: number;
+    centroid: Point;
+};
+
+export function detectAutoAOIs(
+    fixations: Fixation[],
+    epsilon: number = 100,
+    minPoints: number = 3,
+    padding: number = 20
+): AutoAOI[] {
+    if (fixations.length < minPoints) return [];
+
+    const points: Point[] = fixations.map(f => ({ x: f.x, y: f.y }));
+
+    const labels = dbscan(points, epsilon, minPoints);
+
+    const clusters: Map<number, Fixation[]> = new Map();
+
+    for (let i = 0; i < labels.length; i++) {
+        const label = labels[i];
+        if (label === -1) continue;
+
+        if (!clusters.has(label)) {
+            clusters.set(label, []);
+        }
+        clusters.get(label)!.push(fixations[i]);
+    }
+
+    const autoAOIs: AutoAOI[] = [];
+
+    clusters.forEach((clusterFixations, clusterId) => {
+        if (clusterFixations.length < 3) return;
+
+        const clusterPoints = clusterFixations.map(f => ({ x: f.x, y: f.y }));
+
+        let hull = grahamScan(clusterPoints);
+
+        if (hull.length < 3) {
+            const minX = Math.min(...clusterPoints.map(p => p.x));
+            const maxX = Math.max(...clusterPoints.map(p => p.x));
+            const minY = Math.min(...clusterPoints.map(p => p.y));
+            const maxY = Math.max(...clusterPoints.map(p => p.y));
+
+            hull = [
+                { x: minX, y: minY },
+                { x: maxX, y: minY },
+                { x: maxX, y: maxY },
+                { x: minX, y: maxY }
+            ];
+        }
+
+        const centroid = {
+            x: clusterPoints.reduce((sum, p) => sum + p.x, 0) / clusterPoints.length,
+            y: clusterPoints.reduce((sum, p) => sum + p.y, 0) / clusterPoints.length
+        };
+
+        const paddedHull = hull.map(p => {
+            const dx = p.x - centroid.x;
+            const dy = p.y - centroid.y;
+            const dist = Math.sqrt(dx * dx + dy * dy);
+
+            if (dist === 0) return p;
+
+            const scale = (dist + padding) / dist;
+            return {
+                x: centroid.x + dx * scale,
+                y: centroid.y + dy * scale
+            };
+        });
+
+        const totalDuration = clusterFixations.reduce(
+            (sum, f) => sum + (f.endTime - f.startTime),
+            0
+        );
+
+        autoAOIs.push({
+            id: `AUTO_${clusterId + 1}`,
+            vertices: paddedHull,
+            fixationCount: clusterFixations.length,
+            totalDuration,
+            centroid
+        });
+    });
+
+    autoAOIs.sort((a, b) => b.fixationCount - a.fixationCount);
+
+    autoAOIs.forEach((aoi, idx) => {
+        aoi.id = `autoAOI${idx + 1}`;
+    });
+
+    return autoAOIs;
 }

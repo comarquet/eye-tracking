@@ -18,7 +18,7 @@ export function waitForImage(imgId: string): Promise<void> {
     });
 }
 
-export function setupCanvas(imgId: string, canvasId: string): HTMLCanvasElement {
+export function setupCanvas(imgId: string, canvasId: string, forceResize: boolean = true): HTMLCanvasElement {
     const img = document.getElementById(imgId) as HTMLImageElement | null;
     const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
 
@@ -26,19 +26,18 @@ export function setupCanvas(imgId: string, canvasId: string): HTMLCanvasElement 
         throw new Error(`Impossible de trouver ${imgId} ou ${canvasId} dans le DOM`);
     }
 
-    canvas.width = img.width;
-    canvas.height = img.height;
+    // Ne redimensionner que si nécessaire ou forcé
+    if (forceResize || canvas.width !== img.width || canvas.height !== img.height) {
+        canvas.width = img.width;
+        canvas.height = img.height;
+    }
     return canvas;
 }
 
 import type { GazePoint, Fixation, Point } from "./types.js";
 import { grahamScan } from "./statistics.js";
 
-/**
- * Dessine l'enveloppe convexe et le centre de gravité pour tous les points
- * @param points Liste de tous les points
- * @param fixations Liste des fixations (pour calculer le centre de gravité)
- */
+
 export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation[]): void {
     const canvas = document.getElementById("heatmap") as HTMLCanvasElement;
     if (!canvas) {
@@ -102,10 +101,6 @@ export function drawConvexHullForPoints(points: GazePoint[], fixations: Fixation
     ctx.restore();
 }
 
-/**
- * Dessine l'enveloppe convexe et le centre de gravité pour les fixations
- * @param fixations Liste des fixations
- */
 export function drawConvexHullForFixations(fixations: Fixation[]): void {
     const canvas = document.getElementById("fixations") as HTMLCanvasElement;
     if (!canvas) {

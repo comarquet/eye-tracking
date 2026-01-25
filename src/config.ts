@@ -180,12 +180,3 @@ export const POLYGON_AOIS_MAP: Record<string, PolygonAOI[]> = {
 };
 
 export const POLYGON_AOIS: PolygonAOI[] = [];
-
-// Ces paramètres sont maintenant gérés par ParametersManager (src/parametersManager.ts)
-// et peuvent être modifiés dynamiquement via l'interface utilisateur
-
-// export const SPATIAL_RADIUS_PX = 40;
-// export const MIN_DURATION_MS = 80;
-// export const VELOCITY_THRESHOLD_PX_MS = 1.0; // 2000 px/s pour IVT - adapté aux données 240 Hz
-// export const HEATMAP_RADIUS = 30;
-// export const HEATMAP_SIGMA = 7;
