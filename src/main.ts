@@ -389,20 +389,17 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
   const container = document.getElementById('fixation-histograms');
   if (!container) return;
 
-  // Calcul des latences depuis le début de l'enregistrement (déjà en ms)
   const latencies = fixations.map((f: any) => f.startTime);
   const proportions = fixations.map((f: any) => ((f.endTime - f.startTime) / totalFixationTime) * 100);
 
   let html = '<h3 style="margin-top: 30px; margin-bottom: 15px;">Graphiques des fixations</h3>';
   html += '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">';
   
-  // Graphique latences
   html += '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
   html += '<h4 style="margin-top: 0; font-size: 14px;">Latence depuis le début (ms)</h4>';
   html += '<canvas id="latency-line-chart" width="400" height="200"></canvas>';
   html += '</div>';
   
-  // Histogramme proportions
   html += '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
   html += '<h4 style="margin-top: 0; font-size: 14px;">Proportion du temps total par fixation</h4>';
   html += '<canvas id="proportion-bar-chart" width="400" height="200"></canvas>';
@@ -411,59 +408,44 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
   html += '</div>';
   container.innerHTML = html;
 
-  // Dessiner les graphiques
   setTimeout(() => {
     drawLineChart('latency-line-chart', latencies, 'Latence (ms)', '#28a745');
-    drawProportionBarChart('proportion-bar-chart', proportions, '% du temps total', '#dc3545');
+    drawBarChart('proportion-bar-chart', proportions, '% du temps total', '#dc3545', { mode: 'array' });
+  }, 0);
+}
+
+function createAOIHistogram(canvasId: string, title: string, proportions: any, color: string, mode: 'predefined' | 'auto') {
+  const container = document.getElementById('aoi-histograms');
+  if (!container) return;
+
+  let aoiHTML = `<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid ${color};">`;
+  aoiHTML += `<h4 style="margin-top: 0; font-size: 14px;">${title}</h4>`;
+  aoiHTML += `<canvas id="${canvasId}" width="400" height="200"></canvas>`;
+  aoiHTML += '</div>';
+
+  container.innerHTML += aoiHTML;
+
+  setTimeout(() => {
+    drawBarChart(canvasId, proportions, '% des fixations', color, { mode: 'object' });
   }, 0);
 }
 
 function createPredefinedAOIHistograms(aoiTimes: any, fixCount: any) {
-  const container = document.getElementById('aoi-histograms');
-  if (!container) return;
-
-  // Calculer les proportions de fixations par AOI
   const totalFixations = Object.values(fixCount).reduce((sum: number, count) => sum + (count as number), 0);
   const aoiProportions: any = {};
   for (const [aoiId, count] of Object.entries(fixCount)) {
     aoiProportions[aoiId] = totalFixations > 0 ? ((count as number) / totalFixations) * 100 : 0;
   }
-
-  // Ajouter l'histogramme AOI prédéterminées
-  let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #28a745;">';
-  aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI prédéterminée</h4>';
-  aoiHTML += '<canvas id="predefined-aoi-proportion-histogram" width="400" height="200"></canvas>';
-  aoiHTML += '</div>';
-
-  container.innerHTML += aoiHTML;
-
-  setTimeout(() => {
-    drawBarChart('predefined-aoi-proportion-histogram', aoiProportions, '% des fixations', '#28a745');
-  }, 0);
+  createAOIHistogram('predefined-aoi-proportion-histogram', 'Proportion de fixations par AOI prédéterminée', aoiProportions, '#28a745', 'predefined');
 }
 
 function createAutoAOIHistograms(autoAOIs: any[], autoAoiTimes: any) {
-  const container = document.getElementById('aoi-histograms');
-  if (!container) return;
-
-  // Calculer les proportions de fixations par AOI automatique
   const totalFixations = autoAOIs.reduce((sum, aoi) => sum + aoi.fixationCount, 0);
   const aoiProportions: any = {};
   for (const aoi of autoAOIs) {
     aoiProportions[aoi.id] = totalFixations > 0 ? (aoi.fixationCount / totalFixations) * 100 : 0;
   }
-
-  // Ajouter l'histogramme AOI automatiques
-  let aoiHTML = '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px; border-left: 4px solid #007bff;">';
-  aoiHTML += '<h4 style="margin-top: 0; font-size: 14px;">Proportion de fixations par AOI automatique</h4>';
-  aoiHTML += '<canvas id="auto-aoi-proportion-histogram" width="400" height="200"></canvas>';
-  aoiHTML += '</div>';
-
-  container.innerHTML += aoiHTML;
-
-  setTimeout(() => {
-    drawBarChart('auto-aoi-proportion-histogram', aoiProportions, '% des fixations', '#007bff');
-  }, 0);
+  createAOIHistogram('auto-aoi-proportion-histogram', 'Proportion de fixations par AOI automatique', aoiProportions, '#007bff', 'auto');
 }
 
 function drawLineChart(canvasId: string, data: number[], yLabel: string, color: string) {
@@ -577,26 +559,36 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
   ctx.restore();
 }
 
-function drawBarChart(canvasId: string, data: any, yLabel: string, color: string) {
+function drawBarChart(canvasId: string, data: any, yLabel: string, color: string, options: { mode: 'object' | 'array' } = { mode: 'object' }) {
   const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
   if (!canvas) return;
   
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
   
-  const entries = Object.entries(data);
-  if (entries.length === 0) return;
-  
   const width = canvas.width;
   const height = canvas.height;
-  const padding = 40;
+  const padding = options.mode === 'array' ? 50 : 40;
   const chartWidth = width - 2 * padding;
   const chartHeight = height - 2 * padding;
   
   ctx.clearRect(0, 0, width, height);
   
-  const maxValue = Math.max(...entries.map(([, v]) => v as number), 1);
-  const barWidth = chartWidth / entries.length;
+  let values: number[];
+  let labels: string[] = [];
+  
+  if (options.mode === 'array') {
+    if (data.length === 0) return;
+    values = data;
+  } else {
+    const entries = Object.entries(data);
+    if (entries.length === 0) return;
+    values = entries.map(([, v]) => v as number);
+    labels = entries.map(([label]) => label);
+  }
+  
+  const maxValue = Math.max(...values, 1);
+  const barWidth = chartWidth / values.length;
   
   // Axes
   ctx.strokeStyle = '#333';
@@ -612,6 +604,7 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   ctx.font = '10px Arial';
   ctx.textAlign = 'right';
   const numYTicks = 5;
+  const yFormat = options.mode === 'array' ? 1 : 0;
   for (let i = 0; i <= numYTicks; i++) {
     const value = (maxValue * i / numYTicks);
     const y = height - padding - (i / numYTicks) * chartHeight;
@@ -626,7 +619,7 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
     
     // Valeur
     ctx.fillStyle = '#333';
-    ctx.fillText(value.toFixed(0), padding - 5, y + 3);
+    ctx.fillText(value.toFixed(yFormat), padding - 5, y + 3);
   }
   
   // Redessiner l'axe Y
@@ -638,111 +631,25 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   ctx.stroke();
   
   // Dessiner les barres
-  entries.forEach(([label, value], i) => {
-    const barHeight = ((value as number) / maxValue) * chartHeight;
-    const x = padding + i * barWidth;
-    const y = height - padding - barHeight;
-    
-    ctx.fillStyle = color;
-    ctx.fillRect(x + 5, y, barWidth - 10, barHeight);
-    
-    // Valeur au-dessus
-    ctx.fillStyle = '#333';
-    ctx.font = '12px Arial';
-    ctx.textAlign = 'center';
-    ctx.fillText((value as number).toFixed(0), x + barWidth / 2, y - 5);
-    
-    // Label
-    ctx.fillText(label, x + barWidth / 2, height - padding + 15);
-  });
-  
-  // Redessiner l'axe X
-  ctx.strokeStyle = '#333';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(padding, padding);
-  ctx.lineTo(padding, height - padding);
-  ctx.lineTo(width - padding, height - padding);
-  ctx.stroke();
-  
-  // Étiquette axe Y
-  ctx.fillStyle = '#333';
-  ctx.font = '12px Arial';
-  ctx.textAlign = 'center';
-  ctx.save();
-  ctx.translate(10, height / 2);
-  ctx.rotate(-Math.PI / 2);
-  ctx.fillText(yLabel, 0, 0);
-  ctx.restore();
-}
-
-function drawProportionBarChart(canvasId: string, data: number[], yLabel: string, color: string) {
-  const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
-  if (!canvas) return;
-  
-  const ctx = canvas.getContext('2d');
-  if (!ctx) return;
-  
-  const width = canvas.width;
-  const height = canvas.height;
-  const padding = 50;
-  const chartWidth = width - 2 * padding;
-  const chartHeight = height - 2 * padding;
-  
-  ctx.clearRect(0, 0, width, height);
-  
-  if (data.length === 0) return;
-  
-  const maxValue = Math.max(...data, 1);
-  const barWidth = chartWidth / data.length;
-  
-  // Axes
-  ctx.strokeStyle = '#333';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(padding, padding);
-  ctx.lineTo(padding, height - padding);
-  ctx.lineTo(width - padding, height - padding);
-  ctx.stroke();
-  
-  // Graduations axe Y
-  ctx.fillStyle = '#333';
-  ctx.font = '10px Arial';
-  ctx.textAlign = 'right';
-  const numYTicks = 5;
-  for (let i = 0; i <= numYTicks; i++) {
-    const value = (maxValue * i / numYTicks);
-    const y = height - padding - (i / numYTicks) * chartHeight;
-    
-    // Ligne de grille
-    ctx.strokeStyle = '#ddd';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padding, y);
-    ctx.lineTo(width - padding, y);
-    ctx.stroke();
-    
-    // Valeur
-    ctx.fillStyle = '#333';
-    ctx.fillText(value.toFixed(1), padding - 5, y + 3);
-  }
-  
-  // Redessiner l'axe Y
-  ctx.strokeStyle = '#333';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.moveTo(padding, padding);
-  ctx.lineTo(padding, height - padding);
-  ctx.stroke();
-  
-  // Dessiner les barres
-  data.forEach((value, i) => {
+  values.forEach((value, i) => {
     const barHeight = (value / maxValue) * chartHeight;
     const x = padding + i * barWidth;
     const y = height - padding - barHeight;
     
+    const barMargin = options.mode === 'array' ? 2 : 5;
     ctx.fillStyle = color;
-    ctx.fillRect(x + 1, y, barWidth - 2, barHeight);
+    ctx.fillRect(x + barMargin, y, barWidth - barMargin * 2, barHeight);
+    
+    if (options.mode === 'object') {
+      // Valeur au-dessus
+      ctx.fillStyle = '#333';
+      ctx.font = '12px Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(value.toFixed(0), x + barWidth / 2, y - 5);
+      
+      // Label
+      ctx.fillText(labels[i], x + barWidth / 2, height - padding + 15);
+    }
   });
   
   // Redessiner l'axe X
@@ -753,23 +660,28 @@ function drawProportionBarChart(canvasId: string, data: number[], yLabel: string
   ctx.lineTo(width - padding, height - padding);
   ctx.stroke();
   
-  // Étiquettes
-  ctx.fillStyle = '#333';
-  ctx.font = '10px Arial';
-  ctx.textAlign = 'center';
-  
-  // Axe X - afficher quelques indices
-  const step = Math.max(1, Math.floor(data.length / 10));
-  for (let i = 0; i < data.length; i += step) {
-    const x = padding + (i + 0.5) * barWidth;
-    ctx.fillText((i + 1).toString(), x, height - padding + 15);
+  // Étiquettes spécifiques au mode array
+  if (options.mode === 'array') {
+    ctx.fillStyle = '#333';
+    ctx.font = '10px Arial';
+    ctx.textAlign = 'center';
+    
+    // Axe X - afficher quelques indices
+    const step = Math.max(1, Math.floor(values.length / 10));
+    for (let i = 0; i < values.length; i += step) {
+      const x = padding + (i + 0.5) * barWidth;
+      ctx.fillText((i + 1).toString(), x, height - padding + 15);
+    }
+    
+    // Étiquette axe X
+    ctx.font = '12px Arial';
+    ctx.fillText('Numéro de fixation', width / 2, height - 10);
   }
   
-  // Étiquette axe X
-  ctx.font = '12px Arial';
-  ctx.fillText('Numéro de fixation', width / 2, height - 10);
-  
   // Étiquette axe Y
+  ctx.fillStyle = '#333';
+  ctx.font = '12px Arial';
+  ctx.textAlign = 'center';
   ctx.save();
   ctx.translate(10, height / 2);
   ctx.rotate(-Math.PI / 2);
