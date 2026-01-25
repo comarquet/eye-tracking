@@ -44,12 +44,6 @@ export class ControlPanel {
         <div class="control-panel-header">
           <h3>Paramètres</h3>
           <div class="control-panel-actions">
-            <select id="preset-select" class="preset-select">
-              <option value="">Choisir un preset...</option>
-              ${ParametersManager.PRESETS.map(preset =>
-                `<option value="${preset.name}">${preset.displayName}</option>`
-              ).join('')}
-            </select>
             <button id="reset-params" class="reset-button" title="Réinitialiser aux valeurs par défaut">
               Réinitialiser
             </button>
@@ -218,22 +212,6 @@ export class ControlPanel {
       resetButton.addEventListener('click', () => {
         this.paramsManager.reset();
         this.updateSliders();
-      });
-    }
-
-    // Event listener pour le select de presets
-    const presetSelect = document.getElementById('preset-select') as HTMLSelectElement;
-    if (presetSelect) {
-      presetSelect.addEventListener('change', () => {
-        const presetName = presetSelect.value;
-        if (presetName) {
-          this.paramsManager.loadPreset(presetName as any);
-          this.updateSliders();
-          // Réinitialiser le select après chargement
-          setTimeout(() => {
-            presetSelect.value = '';
-          }, 100);
-        }
       });
     }
 

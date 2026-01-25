@@ -26,14 +26,6 @@ export interface ParameterConfig {
   algorithmType: 'IDT' | 'IVT' | 'HMM' | 'both' | 'heatmap' | 'predefinedAOI' | 'autoAOI';
 }
 
-export type PresetName = 'standard' | 'precision' | 'rapide';
-
-export interface Preset {
-  name: PresetName;
-  displayName: string;
-  parameters: AlgorithmParameters;
-}
-
 export class ParametersManager {
   private static instance: ParametersManager;
   private parameters: AlgorithmParameters;
@@ -177,72 +169,6 @@ export class ParametersManager {
     }
   };
 
-  public static readonly PRESETS: Preset[] = [
-    {
-      name: 'standard',
-      displayName: 'Standard',
-      parameters: {
-        spatialRadiusPx: 40,
-        minDurationMs: 80,
-        velocityThresholdPxMs: 1.0,
-        hmmVelocityMin: 0.01,
-        hmmVelocityMax: 1.0,
-        hmmIterations: 10,
-        hmmRestarts: 50,
-        heatmapRadius: 30,
-        heatmapSigma: 7,
-        heatmapGamma: 0.3,
-        predefinedAoiEnabled: 1,
-        autoAoiEnabled: 0,
-        dbscanEpsilon: 100,
-        dbscanMinPoints: 3,
-        aoiPadding: 20
-      }
-    },
-    {
-      name: 'precision',
-      displayName: 'Précision élevée',
-      parameters: {
-        spatialRadiusPx: 25,
-        minDurationMs: 100,
-        velocityThresholdPxMs: 0.7,
-        hmmVelocityMin: 0.01,
-        hmmVelocityMax: 0.8,
-        hmmIterations: 20,
-        hmmRestarts: 80,
-        heatmapRadius: 40,
-        heatmapSigma: 10,
-        heatmapGamma: 0.3,
-        predefinedAoiEnabled: 1,
-        autoAoiEnabled: 0,
-        dbscanEpsilon: 80,
-        dbscanMinPoints: 4,
-        aoiPadding: 15
-      }
-    },
-    {
-      name: 'rapide',
-      displayName: 'Rapide',
-      parameters: {
-        spatialRadiusPx: 60,
-        minDurationMs: 50,
-        velocityThresholdPxMs: 1.5,
-        hmmVelocityMin: 0.01,
-        hmmVelocityMax: 1.5,
-        hmmIterations: 5,
-        hmmRestarts: 20,
-        heatmapRadius: 20,
-        heatmapSigma: 5,
-        heatmapGamma: 0.3,
-        predefinedAoiEnabled: 1,
-        autoAoiEnabled: 0,
-        dbscanEpsilon: 120,
-        dbscanMinPoints: 2,
-        aoiPadding: 25
-      }
-    }
-  ];
-
   private constructor() {
     this.listeners = new Set();
 
@@ -305,18 +231,6 @@ export class ParametersManager {
 
   public getAll(): AlgorithmParameters {
     return { ...this.parameters };
-  }
-
-  public loadPreset(name: PresetName): void {
-    const preset = ParametersManager.PRESETS.find(p => p.name === name);
-    if (!preset) {
-      console.warn(`Preset ${name} introuvable`);
-      return;
-    }
-
-    this.parameters = { ...preset.parameters };
-    this.saveToLocalStorage();
-    this.notifyListeners();
   }
 
   public reset(): void {

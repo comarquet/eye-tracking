@@ -61,35 +61,6 @@ export const POLYGON_AOIS_MAP: Record<string, PolygonAOI[]> = {
             ]
         }
     ],
-    "test_simple": [
-        {
-            id: "TOP_LEFT",
-            vertices: [
-                { x: 50, y: 50 },
-                { x: 250, y: 50 },
-                { x: 250, y: 250 },
-                { x: 50, y: 250 }
-            ]
-        },
-        {
-            id: "TOP_RIGHT",
-            vertices: [
-                { x: 350, y: 50 },
-                { x: 550, y: 50 },
-                { x: 550, y: 250 },
-                { x: 350, y: 250 }
-            ]
-        },
-        {
-            id: "BOTTOM",
-            vertices: [
-                { x: 150, y: 350 },
-                { x: 450, y: 350 },
-                { x: 450, y: 550 },
-                { x: 150, y: 550 }
-            ]
-        }
-    ],
     "test_all_metrics": [
         {
             id: "TOP_LEFT",
@@ -120,35 +91,6 @@ export const POLYGON_AOIS_MAP: Record<string, PolygonAOI[]> = {
         }
     ],
     "test_aoi": [
-        {
-            id: "TOP_LEFT",
-            vertices: [
-                { x: 50, y: 50 },
-                { x: 250, y: 50 },
-                { x: 250, y: 250 },
-                { x: 50, y: 250 }
-            ]
-        },
-        {
-            id: "TOP_RIGHT",
-            vertices: [
-                { x: 350, y: 50 },
-                { x: 550, y: 50 },
-                { x: 550, y: 250 },
-                { x: 350, y: 250 }
-            ]
-        },
-        {
-            id: "BOTTOM",
-            vertices: [
-                { x: 150, y: 350 },
-                { x: 450, y: 350 },
-                { x: 450, y: 550 },
-                { x: 150, y: 550 }
-            ]
-        }
-    ],
-    "test_edge_cases": [
         {
             id: "TOP_LEFT",
             vertices: [

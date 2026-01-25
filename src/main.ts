@@ -1,4 +1,4 @@
-import { loadRawGazeData } from "./csv.js";
+import { loadRawGazeData, buildExportData, downloadJson, generateFilename } from "./data.js";
 import { waitForImage, drawConvexHullForPoints, drawConvexHullForFixations } from "./canvasUtils.js";
 import { renderHeatmap } from "./heatmap.js";
 import {
@@ -27,7 +27,6 @@ import {
 } from "./statistics.js";
 import { ParametersManager } from "./parametersManager.js";
 import { ControlPanel } from "./controlPanel.js";
-import { buildExportData, downloadJson, generateFilename } from "./export.js";
 import type { PolygonAOI } from "./types.js";
 
 // Variables pour stocker les données d'export
