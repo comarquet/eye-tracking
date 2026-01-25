@@ -1,5 +1,5 @@
 import { loadRawGazeData, buildExportData, downloadJson, generateFilename } from "./data.js";
-import { waitForImage, drawConvexHullForPoints, drawConvexHullForFixations } from "./canvasUtils.js";
+import { waitForImage, drawConvexHullForPoints, drawConvexHullForFixations, drawPolygonAOIs } from "./canvasUtils.js";
 import { renderHeatmap } from "./heatmap.js";
 import {
   computeFixationsIDT,
@@ -11,10 +11,8 @@ import {
   computeFixationCountPerAOI
 } from "./fixations.js";
 import { 
-  drawPolygonAOIs, 
   computeAOITimes,
   computeTimeToFirstFixationPerAOI, 
-  drawAOIHistogram, 
   renamePredefinedAOIs,
   detectAutoAOIs,
   type AutoAOI
@@ -115,10 +113,6 @@ async function processImage(imageId: string) {
       (sum, f) => sum + (f.endTime - f.startTime),
       0
     );
-
-    if (params.predefinedAoiEnabled) {
-      drawAOIHistogram(aoiTimes, totalFixationTime);
-    }
 
     const saccades = computeSaccades(fixations);
     const fixStats = computeFixationStatistics(fixations);
