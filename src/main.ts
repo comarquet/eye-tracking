@@ -271,9 +271,12 @@ function displayMetrics(data: any) {
   if (hasAutoAOI) {
     const aoiIds = autoAOIs.map((aoi: any) => aoi.id);
     const autoFixCountMap: Record<string, number> = {};
+    const autoTimesMap: Record<string, number> = {};
     for (const aoi of autoAOIs) {
       autoFixCountMap[aoi.id] = aoi.fixationCount;
+      autoTimesMap[aoi.id] = aoi.totalDuration;
     }
+
     autoAoiMetricsHTML = createAOIMetricsTableHTML(
       {
         title: 'AOI automatiques',
@@ -283,7 +286,7 @@ function displayMetrics(data: any) {
       },
       aoiIds,
       (id) => autoFixCountMap[id],
-      (id) => autoAoiTimes[id] as number,
+      (id) => autoTimesMap[id],
       (id) => autoAoiTtff[id] as number | null
     );
   }
