@@ -37,6 +37,13 @@ export function setupCanvas(imgId: string, canvasId: string, forceResize: boolea
 import type { GazePoint, Fixation, Point, PolygonAOI } from "./types.js";
 import { grahamScan } from "./statistics.js";
 
+export function getCanvasScale(canvas: HTMLCanvasElement, img: HTMLImageElement): { scaleX: number; scaleY: number } {
+    return {
+        scaleX: canvas.width / img.naturalWidth,
+        scaleY: canvas.height / img.naturalHeight
+    };
+}
+
 export type DrawAOIOptions = {
     isDashed?: boolean;
     colors?: Array<{ fill: string; stroke: string }>;
@@ -80,8 +87,7 @@ export function drawPolygonAOIs(
         }
 
         const img = document.getElementById(imageIds[i]) as HTMLImageElement;
-        const scaleX = canvas.width / img.naturalWidth;
-        const scaleY = canvas.height / img.naturalHeight;
+        const { scaleX, scaleY } = getCanvasScale(canvas, img);
 
         if (shouldClear) {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -168,8 +174,7 @@ export function drawConvexHull(
     }
 
     const img = document.getElementById(imageId) as HTMLImageElement;
-    const scaleX = canvas.width / img.naturalWidth;
-    const scaleY = canvas.height / img.naturalHeight;
+    const { scaleX, scaleY } = getCanvasScale(canvas, img);
 
     if (points.length < 3) return;
 
@@ -248,8 +253,7 @@ export function drawFixations(fixations: Fixation[]): void {
     }
 
     const img = document.getElementById("stimulus-fix") as HTMLImageElement;
-    const scaleX = canvas.width / img.naturalWidth;
-    const scaleY = canvas.height / img.naturalHeight;
+    const { scaleX, scaleY } = getCanvasScale(canvas, img);
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 

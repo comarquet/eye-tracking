@@ -1,5 +1,5 @@
 import type { GazePoint } from "./types.js";
-import { setupCanvas } from "./canvasUtils.js";
+import { setupCanvas, getCanvasScale } from "./canvasUtils.js";
 
 function computeDensityMap(
     points: GazePoint[],
@@ -111,9 +111,7 @@ export function renderHeatmap(points: GazePoint[], radius: number, sigma: number
     }
 
     const img = document.getElementById("stimulus-heat") as HTMLImageElement;
-    // Calculer le scale basé sur les dimensions naturelles de l'image
-    const scaleX = canvas.width / img.naturalWidth;
-    const scaleY = canvas.height / img.naturalHeight;
+    const { scaleX, scaleY } = getCanvasScale(canvas, img);
 
     // Appliquer le scale aux points avant de calculer la heatmap
     const scaledPoints = points.map(p => ({

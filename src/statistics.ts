@@ -1,6 +1,19 @@
 import type { Fixation, Point } from "./types.js";
 
 // ============================================================================
+// FONCTIONS UTILITAIRES
+// ============================================================================
+
+/**
+ * Calcule la distance euclidienne entre deux points
+ */
+export function euclideanDistance(p1: Point, p2: Point): number {
+    const dx = p1.x - p2.x;
+    const dy = p1.y - p2.y;
+    return Math.sqrt(dx * dx + dy * dy);
+}
+
+// ============================================================================
 // TYPES POUR LES STATISTIQUES
 // ============================================================================
 
@@ -44,9 +57,9 @@ export function computeSaccades(fixations: Fixation[]): Saccade[] {
         const start = fixations[i - 1];
         const end = fixations[i];
 
+        const distance = euclideanDistance(start, end);
         const dx = end.x - start.x;
         const dy = end.y - start.y;
-        const distance = Math.sqrt(dx * dx + dy * dy);
         const duration = end.startTime - start.endTime;
         const velocity = duration > 0 ? distance / duration : 0;
         const direction = Math.atan2(-dy, dx); // -dy car y augmente vers le bas
@@ -152,10 +165,9 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
     const cogY = fixations.reduce((sum, f) => sum + f.y * (f.endTime - f.startTime), 0) / totalDuration;
 
     // Dispersion (écart-type spatial pondéré)
+    const cog = { x: cogX, y: cogY };
     const variance = fixations.reduce((sum, f) => {
-        const dx = f.x - cogX;
-        const dy = f.y - cogY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const dist = euclideanDistance(f, cog);
         return sum + dist * dist * (f.endTime - f.startTime);
     }, 0) / totalDuration;
     const dispersion = Math.sqrt(variance);
@@ -220,8 +232,8 @@ export function grahamScan(points: Point[]): Point[] {
         if (angleA !== angleB) return angleA - angleB;
 
         // En cas d'égalité d'angle, prendre le plus proche
-        const distA = Math.sqrt((a.x - lowest.x) ** 2 + (a.y - lowest.y) ** 2);
-        const distB = Math.sqrt((b.x - lowest.x) ** 2 + (b.y - lowest.y) ** 2);
+        const distA = euclideanDistance(a, lowest);
+        const distB = euclideanDistance(b, lowest);
         return distA - distB;
     });
 

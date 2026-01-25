@@ -1,5 +1,13 @@
 import type { Fixation, Point, PolygonAOI } from "./types.js";
-import { grahamScan } from "./statistics.js";
+import { grahamScan, euclideanDistance } from "./statistics.js";
+
+export function initializeAOIMap<T>(aoiList: PolygonAOI[], defaultValue: T): Record<string, T> {
+    const results: Record<string, T> = {};
+    for (const aoi of aoiList) {
+        results[aoi.id] = defaultValue;
+    }
+    return results;
+}
 
 export function pointInPolygon(point: Point, vertices: Point[]): boolean {
     let inside = false;
@@ -23,11 +31,7 @@ export function computeAOITimes(
     fixations: Fixation[],
     aoiList: PolygonAOI[]
 ): Record<string, number> {
-    const results: Record<string, number> = {};
-
-    for (const aoi of aoiList) {
-        results[aoi.id] = 0;
-    }
+    const results = initializeAOIMap(aoiList, 0);
 
     for (const f of fixations) {
         const p: Point = { x: f.x, y: f.y };
@@ -42,8 +46,6 @@ export function computeAOITimes(
 
     return results;
 }
-
-export const computePolygonAOITimes = computeAOITimes;
 
 export function findFirstFixationInAOI(
     fixations: Fixation[],
@@ -64,11 +66,7 @@ export function computeTimeToFirstFixationPerAOI(
     fixations: Fixation[],
     aoiList: PolygonAOI[]
 ): Record<string, number | null> {
-    const results: Record<string, number | null> = {};
-
-    for (const aoi of aoiList) {
-        results[aoi.id] = null;
-    }
+    const results = initializeAOIMap<number | null>(aoiList, null);
 
     for (const f of fixations) {
         const p: Point = { x: f.x, y: f.y };
@@ -94,12 +92,6 @@ export function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
 // ============================================================================
 
 type ClusterLabel = number;
-
-function euclideanDistance(p1: Point, p2: Point): number {
-    const dx = p1.x - p2.x;
-    const dy = p1.y - p2.y;
-    return Math.sqrt(dx * dx + dy * dy);
-}
 
 function regionQuery(points: Point[], pointIdx: number, epsilon: number): number[] {
     const neighbors: number[] = [];
@@ -226,13 +218,13 @@ export function detectAutoAOIs(
         };
 
         const paddedHull = hull.map(p => {
-            const dx = p.x - centroid.x;
-            const dy = p.y - centroid.y;
-            const dist = Math.sqrt(dx * dx + dy * dy);
+            const dist = euclideanDistance(p, centroid);
 
             if (dist === 0) return p;
 
             const scale = (dist + padding) / dist;
+            const dx = p.x - centroid.x;
+            const dy = p.y - centroid.y;
             return {
                 x: centroid.x + dx * scale,
                 y: centroid.y + dy * scale

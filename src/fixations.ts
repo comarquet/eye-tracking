@@ -1,5 +1,6 @@
 import type { GazePoint, Fixation, Point, PolygonAOI } from "./types.js";
-import { pointInPolygon } from "./aoi.js";
+import { pointInPolygon, initializeAOIMap } from "./aoi.js";
+import { euclideanDistance } from "./statistics.js";
 
 // ============================================================================
 // TYPES POUR LES FIXATIONS
@@ -80,11 +81,8 @@ export function computeFixationsIDT(
             continue;
         }
 
-        const centerX = sumX / cluster.length;
-        const centerY = sumY / cluster.length;
-        const dx = p.x - centerX;
-        const dy = p.y - centerY;
-        const dist = Math.sqrt(dx * dx + dy * dy);
+        const center = { x: sumX / cluster.length, y: sumY / cluster.length };
+        const dist = euclideanDistance(p, center);
 
         if (dist <= spatialRadiusPx) {
             cluster.push(p);
@@ -127,8 +125,6 @@ export function computeFixationsIVT(
         }
 
         const prev = sorted[i - 1];
-        const dx = p.x - prev.x;
-        const dy = p.y - prev.y;
         const dt = p.t - prev.t;
 
         if (dt === 0) {
@@ -136,7 +132,7 @@ export function computeFixationsIVT(
             continue;
         }
 
-        const velocity = Math.sqrt(dx * dx + dy * dy) / dt;
+        const velocity = euclideanDistance(p, prev) / dt;
 
         if (velocity <= velocityThreshold) {
             cluster.push(p);
@@ -489,10 +485,8 @@ export function computeFixationsHMM(
     for (let i = 1; i < sorted.length; i++) {
         const prev = sorted[i - 1];
         const curr = sorted[i];
-        const dx = curr.x - prev.x;
-        const dy = curr.y - prev.y;
         const dt = curr.t - prev.t;
-        const velocity = dt > 0 ? Math.sqrt(dx * dx + dy * dy) / dt : 0;
+        const velocity = dt > 0 ? euclideanDistance(curr, prev) / dt : 0;
         velocities.push(velocity);
     }
 
@@ -655,11 +649,7 @@ export function computeFixationCountPerAOI(
     fixations: Fixation[],
     aoiList: PolygonAOI[]
 ): Record<string, number> {
-    const results: Record<string, number> = {};
-
-    for (const aoi of aoiList) {
-        results[aoi.id] = 0;
-    }
+    const results = initializeAOIMap(aoiList, 0);
 
     for (const f of fixations) {
         const p: Point = { x: f.x, y: f.y };
