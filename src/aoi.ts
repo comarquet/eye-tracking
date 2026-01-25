@@ -192,8 +192,6 @@ export function detectAutoAOIs(
     const autoAOIs: AutoAOI[] = [];
 
     clusters.forEach((clusterFixations, clusterId) => {
-        if (clusterFixations.length < 3) return;
-
         const clusterPoints = clusterFixations.map(f => ({ x: f.x, y: f.y }));
 
         let hull = grahamScan(clusterPoints);
