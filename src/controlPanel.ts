@@ -141,70 +141,49 @@ export class ControlPanel {
     `;
   }
 
-  private attachEventListeners(): void {
-    // Event listeners pour les sliders
-    const keys: (keyof AlgorithmParameters)[] = [
-      'minDurationMs',
-      'spatialRadiusPx',
-      'velocityThresholdPxMs',
-      'hmmVelocityMin',
-      'hmmVelocityMax',
-      'hmmIterations',
-      'hmmRestarts',
-      'heatmapRadius',
-      'heatmapSigma',
-      'heatmapGamma',
-      'dbscanEpsilon',
-      'dbscanMinPoints',
-      'aoiPadding'
-    ];
+  private attachSliderListeners(key: keyof AlgorithmParameters): void {
+    const slider = document.getElementById(`slider-${key}`) as HTMLInputElement;
+    const valueDisplay = document.getElementById(`value-${key}`) as HTMLSpanElement;
 
-    keys.forEach(key => {
-      const slider = document.getElementById(`slider-${key}`) as HTMLInputElement;
-      const valueDisplay = document.getElementById(`value-${key}`) as HTMLSpanElement;
+    if (slider && valueDisplay) {
+      this.sliders.set(key, slider);
+      this.valueDisplays.set(key, valueDisplay);
 
-      if (slider && valueDisplay) {
-        this.sliders.set(key, slider);
-        this.valueDisplays.set(key, valueDisplay);
+      slider.addEventListener('input', () => {
+        valueDisplay.textContent = slider.value;
+      });
 
-        // Mise à jour en temps réel lors du déplacement du slider
-        slider.addEventListener('input', () => {
-          const value = parseFloat(slider.value);
-          valueDisplay.textContent = value.toString();
-        });
-
-        // Déclencher le recalcul quand l'utilisateur relâche le slider
-        slider.addEventListener('change', () => {
-          const value = parseFloat(slider.value);
-          this.paramsManager.set(key, value);
-        });
-      }
-    });
-
-    // Event listener pour le toggle AOI prédéterminées
-    const predefinedAoiToggle = document.getElementById('toggle-predefinedAoi') as HTMLInputElement;
-    if (predefinedAoiToggle) {
-      predefinedAoiToggle.addEventListener('change', () => {
-        const enabled = predefinedAoiToggle.checked ? 1 : 0;
-        this.paramsManager.set('predefinedAoiEnabled', enabled);
+      slider.addEventListener('change', () => {
+        this.paramsManager.set(key, parseFloat(slider.value));
       });
     }
+  }
 
-    // Event listener pour le toggle auto AOI
-    const autoAoiToggle = document.getElementById('toggle-autoAoi') as HTMLInputElement;
-    const autoAoiParams = document.getElementById('autoAoi-params');
-    if (autoAoiToggle && autoAoiParams) {
-      autoAoiToggle.addEventListener('change', () => {
-        const enabled = autoAoiToggle.checked ? 1 : 0;
-        this.paramsManager.set('autoAoiEnabled', enabled);
+  private attachToggleListener(toggleId: string, paramKey: keyof AlgorithmParameters, dependentElementId?: string): void {
+    const toggle = document.getElementById(toggleId) as HTMLInputElement;
+    const dependentElement = dependentElementId ? document.getElementById(dependentElementId) : null;
 
-        if (enabled) {
-          autoAoiParams.classList.remove('disabled');
-        } else {
-          autoAoiParams.classList.add('disabled');
+    if (toggle) {
+      toggle.addEventListener('change', () => {
+        const enabled = toggle.checked ? 1 : 0;
+        this.paramsManager.set(paramKey, enabled);
+
+        if (dependentElement) {
+          dependentElement.classList.toggle('disabled', !toggle.checked);
         }
       });
     }
+  }
+
+  private attachEventListeners(): void {
+    // Event listeners pour les sliders - généré dynamiquement depuis CONFIG
+    (Object.keys(ParametersManager.CONFIG) as (keyof AlgorithmParameters)[])
+      .filter(key => key !== 'predefinedAoiEnabled' && key !== 'autoAoiEnabled')
+      .forEach(key => this.attachSliderListeners(key));
+
+    // Event listeners pour les toggles
+    this.attachToggleListener('toggle-predefinedAoi', 'predefinedAoiEnabled');
+    this.attachToggleListener('toggle-autoAoi', 'autoAoiEnabled', 'autoAoi-params');
 
     // Event listener pour le bouton reset
     const resetButton = document.getElementById('reset-params');
@@ -239,39 +218,24 @@ export class ControlPanel {
   }
 
   public updateForAlgorithm(algorithm: 'IDT' | 'IVT' | 'HMM'): void {
+    const alwaysActiveSections = ['heatmap', 'both', 'common', 'predefinedAOI', 'autoAOI'];
     const sections = this.container.querySelectorAll('.control-section');
 
     sections.forEach((section) => {
       const sectionAlgo = section.getAttribute('data-algorithm');
-
-      // Les sections heatmap, common, predefinedAOI, autoAOI et both restent toujours actives
-      if (sectionAlgo === 'heatmap' || sectionAlgo === 'both' || sectionAlgo === 'common' || sectionAlgo === 'predefinedAOI' || sectionAlgo === 'autoAOI') {
-        section.classList.remove('disabled');
-        return;
-      }
-
-      // Activer/désactiver selon l'algorithme sélectionné
-      if (sectionAlgo === algorithm) {
-        section.classList.remove('disabled');
-      } else {
-        section.classList.add('disabled');
-      }
+      const isActive = !sectionAlgo || alwaysActiveSections.includes(sectionAlgo) || sectionAlgo === algorithm;
+      section.classList.toggle('disabled', !isActive);
     });
   }
 
   public toggle(): void {
-    if (this.sidebar) {
-      this.sidebar.classList.toggle('collapsed');
+    if (!this.sidebar) return;
 
-      const toggleButton = document.getElementById('toggle-panel');
-      if (toggleButton) {
-        // Quand sidebar n'est PAS collapsed (ouvert), le bouton doit être en position "panel-open"
-        if (this.sidebar.classList.contains('collapsed')) {
-          toggleButton.classList.remove('panel-open');
-        } else {
-          toggleButton.classList.add('panel-open');
-        }
-      }
+    this.sidebar.classList.toggle('collapsed');
+
+    const toggleButton = document.getElementById('toggle-panel');
+    if (toggleButton) {
+      toggleButton.classList.toggle('panel-open', !this.sidebar.classList.contains('collapsed'));
     }
   }
 
