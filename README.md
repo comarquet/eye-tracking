@@ -38,11 +38,10 @@ visualisation/
 │   ├── statistics.ts        # Calcul des métriques (saccades, scanpath)
 │   ├── heatmap.ts           # Génération de heatmaps
 │   ├── aoi.ts               # Gestion des AOI (manuelles et automatiques via DBSCAN)
-│   ├── csv.ts               # Chargement des données CSV
+│   ├── data.ts              # Chargement des données CSV et export JSON
 │   ├── canvasUtils.ts       # Utilitaires de dessin canvas
 │   ├── parametersManager.ts # Gestion centralisée des paramètres
 │   ├── controlPanel.ts      # Interface utilisateur
-│   ├── export.ts            # Export des résultats en JSON
 │   └── config.ts            # Configuration et AOI prédéfinies
 ├── dist/                    # JavaScript compilé
 ├── data/                    # Datasets d'eye-tracking (CSV)
@@ -133,7 +132,7 @@ import { computeFixationsIVT } from './fixations';
 
 const fixations = computeFixationsIVT(
     gazePoints,
-    velocityThresholdPxMs, // Seuil de vélocité (défaut: 0.05 px/ms)
+    velocityThresholdPxMs, // Seuil de vélocité (défaut: 1.0 px/ms)
     minDurationMs          // Durée minimale (défaut: 80ms)
 );
 ```
@@ -148,18 +147,20 @@ import { computeFixationsHMM } from './fixations';
 const fixations = computeFixationsHMM(
     gazePoints,
     velocityMin,   // Vélocité min pour grid search (défaut: 0.01)
-    velocityMax,   // Vélocité max pour grid search (défaut: 0.15)
-    iterations,    // Nombre d'itérations EM (défaut: 20)
-    restarts,      // Nombre de restarts (défaut: 5)
+    velocityMax,   // Vélocité max pour grid search (défaut: 1.0)
+    iterations,    // Nombre d'itérations EM (défaut: 10)
+    restarts,      // Nombre de grille (défaut: 50)
     minDurationMs  // Durée minimale (défaut: 80ms)
 );
 ```
 
 ## Modules principaux
 
-### csv.ts - Chargement des données
+### data.ts - Chargement des données
 
 ```typescript
+import { loadRawGazeData } from './data';
+
 // Charger des données brutes (format: time,x,y)
 const points = await loadRawGazeData('./data/image_raw.csv');
 ```
@@ -203,7 +204,7 @@ renderHeatmap(
     gazePoints,    // Points de regard
     radius,        // Rayon du kernel (défaut: 30)
     sigma,         // Écart-type gaussien (défaut: 7)
-    gamma          // Correction gamma (défaut: 1.0)
+    gamma          // Correction gamma (défaut: 0.3)
 );
 ```
 
@@ -212,49 +213,61 @@ renderHeatmap(
 Gère les aires d'intérêt (AOI) prédéfinies et automatiques.
 
 ```typescript
-import { 
-    detectAutoAOIs, 
-    drawPolygonAOIs, 
+import {
+    detectAutoAOIs,
     computeAOITimes,
-    computeTimeToFirstFixationPerAOI 
+    computeTimeToFirstFixationPerAOI,
+    pointInPolygon,
+    findFirstFixationInAOI
 } from './aoi';
 
 // Détecter les AOI automatiquement avec DBSCAN
 const autoAOIs = detectAutoAOIs(
     fixations,
-    epsilon,     // Rayon de clustering (défaut: 80px)
+    epsilon,     // Rayon de clustering (défaut: 100px)
     minPoints,   // Nombre min de fixations (défaut: 3)
     padding      // Marge autour de l'enveloppe (défaut: 20px)
 );
-
-// Dessiner les AOI automatiques (avec style pointillé)
-drawPolygonAOIs(autoAOIs, "canvas-id", "image-id", { isDashed: true });
-
-// Dessiner les AOI prédéfinies (style normal)
-drawPolygonAOIs(predefinedAOIs);
 
 // Calculer le temps passé dans chaque AOI
 const aoiTimes = computeAOITimes(fixations, aoiList);
 
 // Calculer le temps jusqu'à la première fixation par AOI
 const ttff = computeTimeToFirstFixationPerAOI(fixations, aoiList);
-```
-
-```typescript
-import {
-    pointInPolygon,
-    computePolygonAOITimes,
-    findFirstFixationInAOI
-} from './aoi';
 
 // Vérifier si un point est dans un polygone
 const isInside = pointInPolygon(point, polygon.vertices);
 
-// Calculer le temps passé dans chaque AOI
-const aoiTimes = computePolygonAOITimes(fixations, polygonAOIs);
-
 // Trouver la première fixation dans une AOI
-const firstFix = findFirstFixationInAOI(fixations, polygonAOIs);
+const firstFix = findFirstFixationInAOI(fixations, aoiList);
+```
+
+### canvasUtils.ts - Utilitaires de dessin
+
+Fonctions pour dessiner les fixations, AOI et autres éléments visuels sur le canvas.
+
+```typescript
+import {
+    drawPolygonAOIs,
+    drawFixations,
+    setupCanvas,
+    drawConvexHullForFixations
+} from './canvasUtils';
+
+// Configurer le canvas
+const canvas = setupCanvas("image-id", "canvas-id");
+
+// Dessiner les AOI automatiques (avec style pointillé)
+drawPolygonAOIs(autoAOIs, "canvas-id", "image-id", { isDashed: true });
+
+// Dessiner les AOI prédéfinies (style normal)
+drawPolygonAOIs(predefinedAOIs, "canvas-id", "image-id");
+
+// Dessiner les fixations
+drawFixations(fixations);
+
+// Dessiner l'enveloppe convexe des fixations
+drawConvexHullForFixations(fixations);
 ```
 
 ### fixations.ts - Métriques de fixation
@@ -262,19 +275,21 @@ const firstFix = findFirstFixationInAOI(fixations, polygonAOIs);
 ```typescript
 import {
     computeFixationStatistics,
-    computeTimeToFirstFixationPerAOI,
-    computeFixationCountPerAOI
+    computeFixationCountPerAOI,
+    computeFirstFixation
 } from './fixations';
 
 // Statistiques globales des fixations
 const stats = computeFixationStatistics(fixations);
-// Retourne: count, meanDuration, totalDuration, minDuration, maxDuration
-
-// Time to First Fixation par AOI
-const ttff = computeTimeToFirstFixationPerAOI(fixations, polygonAOIs);
+// Retourne: count, meanDuration, totalDuration, minDuration, maxDuration,
+//           medianDuration, standardDeviation
 
 // Nombre de fixations par AOI
 const counts = computeFixationCountPerAOI(fixations, polygonAOIs);
+
+// Première fixation et latence
+const firstFix = computeFirstFixation(fixations, polygonAOIs);
+// Retourne: fixation, aoiId, latency
 ```
 
 ## Paramètres configurables
@@ -310,41 +325,38 @@ params.reset();
 |-----------|-------------|--------|
 | `spatialRadiusPx` | Rayon spatial pour I-DT | 40 |
 | `minDurationMs` | Durée minimale d'une fixation | 80 |
-| `velocityThresholdPxMs` | Seuil de vélocité pour I-VT | 0.05 |
+| `velocityThresholdPxMs` | Seuil de vélocité pour I-VT | 1.0 |
 | `hmmVelocityMin` | Vélocité min pour HMM | 0.01 |
-| `hmmVelocityMax` | Vélocité max pour HMM | 0.15 |
-| `hmmIterations` | Itérations EM pour HMM | 20 |
-| `hmmRestarts` | Restarts pour HMM | 5 |
+| `hmmVelocityMax` | Vélocité max pour HMM | 1.0 |
+| `hmmIterations` | Itérations EM pour HMM | 10 |
+| `hmmRestarts` | Nombre de grille pour HMM | 50 |
 | `heatmapRadius` | Rayon du kernel heatmap | 30 |
 | `heatmapSigma` | Sigma gaussien heatmap | 7 |
-| `heatmapGamma` | Correction gamma heatmap | 1.0 |
-| `dbscanEpsilon` | Rayon DBSCAN pour auto-AOI | 80 |
+| `heatmapGamma` | Correction gamma heatmap | 0.3 |
+| `dbscanEpsilon` | Rayon DBSCAN pour auto-AOI | 100 |
 | `dbscanMinPoints` | Points min pour auto-AOI | 3 |
-| `aoiPadding` | Marge autour des auto-AOI | 10 |
+| `aoiPadding` | Marge autour des auto-AOI | 20 |
 | `predefinedAoiEnabled` | Activer AOI prédéfinies | 1 |
-| `autoAoiEnabled` | Activer AOI automatiques | 1 |
+| `autoAoiEnabled` | Activer AOI automatiques | 0 |
 
 ## Export des données
 
 ```typescript
-import { buildExportData, downloadJson } from './export';
+import { buildExportData, downloadJson, generateFilename } from './data';
 
 // Construire l'objet d'export
 const exportData = buildExportData(
-    fixationStats,        // Statistiques de fixation
-    saccades,             // Liste des saccades
-    scanpathMetrics,      // Métriques du scanpath
-    spatialDistribution,  // Distribution spatiale
-    predefinedAOIMetrics, // Métriques AOI prédéfinies (ou null)
-    autoAOIMetrics,       // Métriques auto-AOI (ou null)
-    fixations,            // Liste des fixations
-    imageId,              // ID de l'image
-    algorithm,            // Algorithme utilisé ('IDT', 'IVT', 'HMM')
-    parameters            // Paramètres utilisés
+    metricsData,  // Objet contenant toutes les métriques calculées
+    imageId,      // ID de l'image
+    algorithm,    // Algorithme utilisé ('IDT', 'IVT', 'HMM')
+    parameters    // Paramètres utilisés
 );
 
+// Générer un nom de fichier avec timestamp
+const filename = generateFilename(imageId);
+
 // Télécharger en JSON
-downloadJson(exportData, 'results.json');
+downloadJson(exportData, filename);
 ```
 
 ### Structure du JSON exporté
@@ -359,30 +371,59 @@ downloadJson(exportData, 'results.json');
   },
   "fixationStatistics": {
     "count": 45,
-    "meanDuration": 234.5,
-    "totalDuration": 10552,
-    "minDuration": 82,
-    "maxDuration": 567
+    "totalDurationMs": 10552,
+    "meanDurationMs": 234.5,
+    "medianDurationMs": 220.0
   },
   "saccadeStatistics": {
     "count": 44,
-    "meanAmplitude": 156.3,
-    "meanVelocity": 0.42
+    "meanDistancePx": 156.3,
+    "meanVelocityPxMs": 0.42
   },
   "scanpathMetrics": {
-    "totalLength": 6877.2,
-    "convexHullArea": 245678,
-    "meanSaccadeLength": 156.3,
-    "fixationToSaccadeRatio": 2.34
+    "totalLengthPx": 6877.2,
+    "convexHullAreaPx2": 245678
   },
   "spatialDistribution": {
-    "centerOfGravity": { "x": 512, "y": 384 },
-    "dispersion": 187.4,
-    "coverage": 0.45
+    "dispersionPx": 187.4,
+    "centerOfGravity": { "x": 512, "y": 384 }
   },
-  "predefinedAOI": { ... },
-  "autoAOI": { ... },
-  "fixations": [ ... ],
-  "saccades": [ ... ]
+  "predefinedAOI": {
+    "AOIp1": {
+      "fixationCount": 12,
+      "totalTimeMs": 2340,
+      "ttffMs": 456,
+      "meanTimePerFixationMs": 195
+    }
+  },
+  "autoAOI": {
+    "AOIa1": {
+      "fixationCount": 8,
+      "totalTimeMs": 1560,
+      "ttffMs": 234,
+      "meanTimePerFixationMs": 195
+    }
+  },
+  "fixations": [
+    {
+      "index": 1,
+      "x": 512,
+      "y": 384,
+      "startTimeMs": 0,
+      "endTimeMs": 234,
+      "durationMs": 234
+    }
+  ],
+  "saccades": [
+    {
+      "index": 1,
+      "startX": 512,
+      "startY": 384,
+      "endX": 600,
+      "endY": 400,
+      "distancePx": 89.4,
+      "velocityPxMs": 0.45
+    }
+  ]
 }
 ```
