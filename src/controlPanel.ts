@@ -68,13 +68,7 @@ export class ControlPanel {
           ${this.renderSlider('velocityThresholdPxMs')}
         </div>
 
-        <div class="control-section" data-algorithm="HMM">
-          <h4>HMM (Hidden Markov Model)</h4>
-          ${this.renderSlider('hmmVelocityMin')}
-          ${this.renderSlider('hmmVelocityMax')}
-          ${this.renderSlider('hmmIterations')}
-          ${this.renderSlider('hmmRestarts')}
-        </div>
+        <!-- HMM: auto-adaptatif, pas de paramètres à tuner -->
 
         <div class="control-section" data-algorithm="heatmap">
           <h4>Heatmap</h4>

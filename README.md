@@ -139,18 +139,19 @@ const fixations = computeFixationsIVT(
 
 ### HMM (Hidden Markov Model)
 
-Modèle probabiliste à deux états (fixation/saccade). Utilise l'algorithme forward-backward avec entraînement Baum-Welch.
+Modèle probabiliste à deux états (fixation/saccade). **Auto-adaptatif** : utilise un GMM pour l'initialisation des émissions, une estimation empirique de π et A, et un multistart avec bruit Dirichlet.
+
+**Les paramètres HMM ne sont pas exposés dans l'interface** car les valeurs par défaut sont optimales pour la plupart des cas. Pour un usage avancé via API:
 
 ```typescript
 import { computeFixationsHMM } from './fixations';
 
 const fixations = computeFixationsHMM(
     gazePoints,
-    velocityMin,   // Vélocité min pour grid search (défaut: 0.01)
-    velocityMax,   // Vélocité max pour grid search (défaut: 1.0)
-    iterations,    // Nombre d'itérations EM (défaut: 10)
-    restarts,      // Nombre de grille (défaut: 50)
-    minDurationMs  // Durée minimale (défaut: 80ms)
+    minDurationMs,            // Durée minimale (défaut: 80ms)
+    emIterations,             // Nombre d'itérations Baum-Welch (défaut: 10)
+    numRestarts,              // Nombre de restarts Dirichlet (défaut: 10)
+    dirichletConcentration    // Concentration du bruit (défaut: 10)
 );
 ```
 
@@ -326,10 +327,9 @@ params.reset();
 | `spatialRadiusPx` | Rayon spatial pour I-DT | 40 |
 | `minDurationMs` | Durée minimale d'une fixation | 80 |
 | `velocityThresholdPxMs` | Seuil de vélocité pour I-VT | 1.0 |
-| `hmmVelocityMin` | Vélocité min pour HMM | 0.01 |
-| `hmmVelocityMax` | Vélocité max pour HMM | 1.0 |
-| `hmmIterations` | Itérations EM pour HMM | 10 |
-| `hmmRestarts` | Nombre de grille pour HMM | 50 |
+| `hmmIterations` | Itérations Baum-Welch pour HMM | 10 |
+| `hmmRestarts` | Restarts Dirichlet pour HMM | 10 |
+| `hmmDirichletConcentration` | Concentration du bruit Dirichlet | 10 |
 | `heatmapRadius` | Rayon du kernel heatmap | 30 |
 | `heatmapSigma` | Sigma gaussien heatmap | 7 |
 | `heatmapGamma` | Correction gamma heatmap | 0.3 |

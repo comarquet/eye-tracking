@@ -65,7 +65,7 @@ async function processImage(imageId: string) {
     if (algorithm === "IVT") {
       fixations = computeFixationsIVT(points, params.velocityThresholdPxMs, params.minDurationMs);
     } else if (algorithm === "HMM") {
-      fixations = computeFixationsHMM(points, params.hmmVelocityMin, params.hmmVelocityMax, params.minDurationMs, params.hmmIterations, params.hmmRestarts);
+      fixations = computeFixationsHMM(points, params.minDurationMs, params.hmmIterations, params.hmmRestarts, params.hmmDirichletConcentration);
     } else {
       fixations = computeFixationsIDT(points, params.spatialRadiusPx, params.minDurationMs);
     }

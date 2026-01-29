@@ -2,10 +2,9 @@ export interface AlgorithmParameters {
   spatialRadiusPx: number;
   minDurationMs: number;
   velocityThresholdPxMs: number;
-  hmmVelocityMin: number;
-  hmmVelocityMax: number;
   hmmIterations: number;
   hmmRestarts: number;
+  hmmDirichletConcentration: number;
   heatmapRadius: number;
   heatmapSigma: number;
   heatmapGamma: number;
@@ -59,24 +58,6 @@ export class ParametersManager {
       unit: 'px/ms',
       algorithmType: 'IVT'
     },
-    hmmVelocityMin: {
-      min: 0.01,
-      max: 2.0,
-      step: 0.01,
-      defaultValue: 0.01,
-      label: 'Vélocité min',
-      unit: 'px/ms',
-      algorithmType: 'HMM'
-    },
-    hmmVelocityMax: {
-      min: 0.01,
-      max: 5.0,
-      step: 0.01,
-      defaultValue: 1.0,
-      label: 'Vélocité max',
-      unit: 'px/ms',
-      algorithmType: 'HMM'
-    },
     hmmIterations: {
       min: 1,
       max: 50,
@@ -88,10 +69,19 @@ export class ParametersManager {
     },
     hmmRestarts: {
       min: 1,
-      max: 100,
+      max: 20,
       step: 1,
-      defaultValue: 50,
-      label: 'Nombre de grille',
+      defaultValue: 10,
+      label: 'Restarts Dirichlet',
+      unit: '',
+      algorithmType: 'HMM'
+    },
+    hmmDirichletConcentration: {
+      min: 1,
+      max: 50,
+      step: 1,
+      defaultValue: 10,
+      label: 'Concentration Dirichlet',
       unit: '',
       algorithmType: 'HMM'
     },
@@ -193,10 +183,9 @@ export class ParametersManager {
       spatialRadiusPx: ParametersManager.CONFIG.spatialRadiusPx.defaultValue,
       minDurationMs: ParametersManager.CONFIG.minDurationMs.defaultValue,
       velocityThresholdPxMs: ParametersManager.CONFIG.velocityThresholdPxMs.defaultValue,
-      hmmVelocityMin: ParametersManager.CONFIG.hmmVelocityMin.defaultValue,
-      hmmVelocityMax: ParametersManager.CONFIG.hmmVelocityMax.defaultValue,
       hmmIterations: ParametersManager.CONFIG.hmmIterations.defaultValue,
       hmmRestarts: ParametersManager.CONFIG.hmmRestarts.defaultValue,
+      hmmDirichletConcentration: ParametersManager.CONFIG.hmmDirichletConcentration.defaultValue,
       heatmapRadius: ParametersManager.CONFIG.heatmapRadius.defaultValue,
       heatmapSigma: ParametersManager.CONFIG.heatmapSigma.defaultValue,
       heatmapGamma: ParametersManager.CONFIG.heatmapGamma.defaultValue,
@@ -280,10 +269,9 @@ export class ParametersManager {
         'spatialRadiusPx',
         'minDurationMs',
         'velocityThresholdPxMs',
-        'hmmVelocityMin',
-        'hmmVelocityMax',
         'hmmIterations',
         'hmmRestarts',
+        'hmmDirichletConcentration',
         'heatmapRadius',
         'heatmapSigma',
         'heatmapGamma',

@@ -174,37 +174,275 @@ function gaussianPdf(x: number, mean: number, variance: number): number {
     return Math.exp(-0.5 * (diff * diff) / variance) / Math.sqrt(2 * Math.PI * variance);
 }
 
+// ============================================================================
+// GMM (Gaussian Mixture Model) pour l'initialisation
+// ============================================================================
+
+type GMMResult = {
+    means: [number, number];
+    variances: [number, number];
+    weights: [number, number];
+    responsibilities: number[][]; // responsibilities[t][k] = P(z=k | x_t)
+};
+
 /**
- * Initialise le modèle HMM avec des valeurs basées sur le seuil de vélocité
+ * Initialise le GMM avec k-means++ pour une meilleure convergence
  */
-function initializeHMM(velocities: number[], initialThreshold: number): HMMModel {
-    // Séparer les vélocités en deux groupes basé sur le seuil initial
-    const lowVelocities = velocities.filter(v => v <= initialThreshold);
-    const highVelocities = velocities.filter(v => v > initialThreshold);
+function kmeansppInit(data: number[], k: number): number[] {
+    if (data.length === 0) return [0, 1];
 
-    // Calculer les moyennes et variances pour chaque groupe
-    const computeStats = (arr: number[]): [number, number] => {
-        if (arr.length === 0) return [0, 1];
-        const mean = arr.reduce((s, v) => s + v, 0) / arr.length;
-        const variance = arr.reduce((s, v) => s + (v - mean) ** 2, 0) / arr.length || 0.01;
-        return [mean, Math.max(variance, 0.01)];
-    };
+    const centers: number[] = [];
 
-    const [fixMean, fixVar] = computeStats(lowVelocities.length > 0 ? lowVelocities : [initialThreshold / 2]);
-    const [sacMean, sacVar] = computeStats(highVelocities.length > 0 ? highVelocities : [initialThreshold * 2]);
+    // Premier centre: aléatoire
+    centers.push(data[Math.floor(Math.random() * data.length)]);
+
+    // Centres suivants: probabilité proportionnelle à D(x)²
+    for (let i = 1; i < k; i++) {
+        const distances = data.map(x => {
+            const minDist = Math.min(...centers.map(c => Math.abs(x - c)));
+            return minDist * minDist;
+        });
+        const totalDist = distances.reduce((a, b) => a + b, 0);
+
+        if (totalDist === 0) {
+            centers.push(data[Math.floor(Math.random() * data.length)]);
+            continue;
+        }
+
+        // Tirage proportionnel aux distances
+        let r = Math.random() * totalDist;
+        for (let j = 0; j < data.length; j++) {
+            r -= distances[j];
+            if (r <= 0) {
+                centers.push(data[j]);
+                break;
+            }
+        }
+        if (centers.length <= i) {
+            centers.push(data[data.length - 1]);
+        }
+    }
+
+    return centers;
+}
+
+/**
+ * GMM 1D à 2 composantes avec algorithme EM
+ */
+function fitGMM(data: number[], maxIterations: number = 20): GMMResult {
+    const n = data.length;
+    if (n === 0) {
+        return {
+            means: [0, 1],
+            variances: [1, 1],
+            weights: [0.5, 0.5],
+            responsibilities: []
+        };
+    }
+
+    // Initialisation avec k-means++
+    const initCenters = kmeansppInit(data, 2);
+    let means: [number, number] = [initCenters[0], initCenters[1]];
+    let variances: [number, number] = [1, 1];
+    let weights: [number, number] = [0.5, 0.5];
+
+    // Calculer les variances initiales basées sur l'assignation k-means
+    const assignments = data.map(x =>
+        Math.abs(x - means[0]) < Math.abs(x - means[1]) ? 0 : 1
+    );
+    for (let k = 0; k < 2; k++) {
+        const cluster = data.filter((_, i) => assignments[i] === k);
+        if (cluster.length > 1) {
+            const mean = cluster.reduce((a, b) => a + b, 0) / cluster.length;
+            means[k] = mean;
+            variances[k] = Math.max(
+                cluster.reduce((s, x) => s + (x - mean) ** 2, 0) / cluster.length,
+                0.01
+            );
+        }
+    }
+
+    let responsibilities: number[][] = Array.from({ length: n }, () => [0, 0]);
+
+    // EM iterations
+    for (let iter = 0; iter < maxIterations; iter++) {
+        // E-step: calculer les responsabilités
+        for (let i = 0; i < n; i++) {
+            const x = data[i];
+            const p0 = weights[0] * gaussianPdf(x, means[0], variances[0]);
+            const p1 = weights[1] * gaussianPdf(x, means[1], variances[1]);
+            const total = p0 + p1;
+            if (total > 0) {
+                responsibilities[i][0] = p0 / total;
+                responsibilities[i][1] = p1 / total;
+            } else {
+                responsibilities[i][0] = 0.5;
+                responsibilities[i][1] = 0.5;
+            }
+        }
+
+        // M-step: mettre à jour les paramètres
+        for (let k = 0; k < 2; k++) {
+            const Nk = responsibilities.reduce((s, r) => s + r[k], 0);
+            if (Nk > 0) {
+                // Nouveau poids
+                weights[k] = Nk / n;
+
+                // Nouvelle moyenne
+                const newMean = responsibilities.reduce((s, r, i) => s + r[k] * data[i], 0) / Nk;
+                means[k] = newMean;
+
+                // Nouvelle variance
+                const newVar = responsibilities.reduce((s, r, i) => s + r[k] * (data[i] - newMean) ** 2, 0) / Nk;
+                variances[k] = Math.max(newVar, 0.01);
+            }
+        }
+
+        // Normaliser les poids
+        const wSum = weights[0] + weights[1];
+        weights[0] /= wSum;
+        weights[1] /= wSum;
+    }
+
+    return { means, variances, weights, responsibilities };
+}
+
+// ============================================================================
+// Dirichlet et initialisation data-driven
+// ============================================================================
+
+/**
+ * Génère un échantillon de la loi Gamma(alpha, 1) en utilisant
+ * l'algorithme de Marsaglia et Tsang
+ */
+function sampleGamma(alpha: number): number {
+    if (alpha < 1) {
+        // Pour alpha < 1, utiliser la transformation
+        return sampleGamma(1 + alpha) * Math.pow(Math.random(), 1 / alpha);
+    }
+
+    const d = alpha - 1 / 3;
+    const c = 1 / Math.sqrt(9 * d);
+
+    while (true) {
+        let x: number, v: number;
+        do {
+            // Box-Muller pour générer une normale standard
+            const u1 = Math.random();
+            const u2 = Math.random();
+            x = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
+            v = 1 + c * x;
+        } while (v <= 0);
+
+        v = v * v * v;
+        const u = Math.random();
+
+        if (u < 1 - 0.0331 * (x * x) * (x * x)) {
+            return d * v;
+        }
+
+        if (Math.log(u) < 0.5 * x * x + d * (1 - v + Math.log(v))) {
+            return d * v;
+        }
+    }
+}
+
+/**
+ * Génère un échantillon de la loi de Dirichlet
+ * @param alphas Paramètres de concentration
+ * @returns Vecteur de probabilités sommant à 1
+ */
+function sampleDirichlet(alphas: number[]): number[] {
+    const samples = alphas.map(a => sampleGamma(a));
+    const sum = samples.reduce((a, b) => a + b, 0);
+    return samples.map(s => s / sum);
+}
+
+/**
+ * Ajoute du bruit Dirichlet à un vecteur de probabilités
+ * @param probs Probabilités originales
+ * @param concentration Force de concentration (plus élevé = moins de bruit)
+ */
+function addDirichletNoise(probs: number[], concentration: number): number[] {
+    // Les alphas sont proportionnels aux probabilités originales
+    const alphas = probs.map(p => Math.max(p * concentration, 0.1));
+    return sampleDirichlet(alphas);
+}
+
+/**
+ * Estime empiriquement pi et A à partir d'une séquence d'états
+ * avec lissage par pseudo-comptes
+ */
+function estimatePiAndA(
+    states: number[],
+    pseudoCount: number = 1
+): { pi: [number, number]; A: [[number, number], [number, number]] } {
+    if (states.length === 0) {
+        return {
+            pi: [0.5, 0.5],
+            A: [[0.5, 0.5], [0.5, 0.5]]
+        };
+    }
+
+    // Estimer pi à partir du premier état (avec pseudo-comptes)
+    const piCounts: [number, number] = [pseudoCount, pseudoCount];
+    piCounts[states[0]] += 1;
+    const piSum = piCounts[0] + piCounts[1];
+    const pi: [number, number] = [piCounts[0] / piSum, piCounts[1] / piSum];
+
+    // Compter les transitions (avec pseudo-comptes)
+    const transitionCounts: [[number, number], [number, number]] = [
+        [pseudoCount, pseudoCount],
+        [pseudoCount, pseudoCount]
+    ];
+
+    for (let t = 0; t < states.length - 1; t++) {
+        const from = states[t];
+        const to = states[t + 1];
+        transitionCounts[from][to] += 1;
+    }
+
+    // Normaliser pour obtenir A
+    const A: [[number, number], [number, number]] = [[0, 0], [0, 0]];
+    for (let i = 0; i < 2; i++) {
+        const rowSum = transitionCounts[i][0] + transitionCounts[i][1];
+        A[i][0] = transitionCounts[i][0] / rowSum;
+        A[i][1] = transitionCounts[i][1] / rowSum;
+    }
+
+    return { pi, A };
+}
+
+/**
+ * Initialise le modèle HMM avec GMM + estimation empirique de pi/A
+ */
+function initializeHMMWithGMM(velocities: number[], gmmResult: GMMResult): {
+    baseModel: HMMModel;
+    states: number[];
+} {
+    // Ordonner les composantes: μ₀ < μ₁ (fixation = basse vélocité)
+    let idx0 = 0, idx1 = 1;
+    if (gmmResult.means[0] > gmmResult.means[1]) {
+        idx0 = 1;
+        idx1 = 0;
+    }
+
+    const emissions: [[number, number], [number, number]] = [
+        [gmmResult.means[idx0], gmmResult.variances[idx0]],
+        [gmmResult.means[idx1], gmmResult.variances[idx1]]
+    ];
+
+    // Hard assignment: séquence d'états basée sur argmax des responsabilités
+    const states = gmmResult.responsibilities.map(r =>
+        r[idx0] >= r[idx1] ? 0 : 1
+    );
+
+    // Estimer pi et A empiriquement
+    const { pi, A } = estimatePiAndA(states);
 
     return {
-        // Probabilités initiales: plus probable de commencer par une fixation
-        pi: [0.7, 0.3],
-        // Matrice de transition: tendance à rester dans le même état
-        A: [
-            [0.9, 0.1],  // De Fixation: 90% reste, 10% vers Saccade
-            [0.4, 0.6]   // De Saccade: 40% vers Fixation, 60% reste
-        ],
-        emissions: [
-            [fixMean, fixVar],   // Fixation: basse vélocité
-            [sacMean, sacVar]    // Saccade: haute vélocité
-        ]
+        baseModel: { pi, A, emissions },
+        states
     };
 }
 
@@ -459,22 +697,26 @@ function viterbi(observations: number[], model: HMMModel): number[] {
 /**
  * Détecte les fixations avec l'algorithme HMM (Hidden Markov Model)
  * Utilise un modèle à 2 états (Fixation/Saccade) avec émissions gaussiennes
- * Effectue plusieurs restarts avec une grille régulière de seuils de vélocité
+ *
+ * Initialisation améliorée:
+ * 1. GMM 1D à 2 composantes sur les vélocités (avec k-means++ init)
+ * 2. Ordonnancement des composantes (μ faible = fixation)
+ * 3. Estimation empirique de π et A à partir de la séquence GMM
+ * 4. Multistart avec bruit Dirichlet sur π et A
+ * 5. Sélection du meilleur modèle par log-vraisemblance
  *
  * @param points Points de regard
- * @param velocityMin Seuil de vélocité minimum pour la grille (px/ms)
- * @param velocityMax Seuil de vélocité maximum pour la grille (px/ms)
  * @param minDurationMs Durée minimale d'une fixation en ms
  * @param emIterations Nombre d'itérations Baum-Welch pour l'apprentissage
- * @param numRestarts Nombre de points dans la grille de seuils (minimum 1)
+ * @param numRestarts Nombre de restarts avec bruit Dirichlet (5-10 recommandé)
+ * @param dirichletConcentration Concentration du bruit Dirichlet (plus élevé = moins de bruit)
  */
 export function computeFixationsHMM(
     points: GazePoint[],
-    velocityMin: number = 0.01,
-    velocityMax: number = 1.0,
     minDurationMs: number = 80,
     emIterations: number = 10,
-    numRestarts: number = 50
+    numRestarts: number = 10,
+    dirichletConcentration: number = 10
 ): Fixation[] {
     if (points.length < 3) return [];
 
@@ -490,43 +732,50 @@ export function computeFixationsHMM(
         velocities.push(velocity);
     }
 
-    // Créer une grille régulière de seuils de vélocité
-    const velocityThresholds: number[] = [];
-    if (numRestarts === 1) {
-        velocityThresholds.push((velocityMin + velocityMax) / 2);
-    } else {
-        for (let i = 0; i < numRestarts; i++) {
-            const threshold = velocityMin + (i / (numRestarts - 1)) * (velocityMax - velocityMin);
-            velocityThresholds.push(threshold);
-        }
-    }
+    // Étape 1: Ajuster un GMM 1D à 2 composantes
+    const gmmResult = fitGMM(velocities, 20);
 
-    // Multi-restart : essayer chaque seuil de la grille et garder le meilleur modèle
+    // Étape 2-4: Initialiser le HMM avec le GMM (ordonnancement + estimation empirique)
+    const { baseModel } = initializeHMMWithGMM(velocities, gmmResult);
+
+    // Étape 5: Multistart avec bruit Dirichlet
     let bestModel: HMMModel | null = null;
     let bestLogLikelihood = -Infinity;
 
-    for (const threshold of velocityThresholds) {
-        // Initialiser avec ce seuil
-        let model = initializeHMM(velocities, threshold);
+    for (let restart = 0; restart < numRestarts; restart++) {
+        // Ajouter du bruit Dirichlet à π et A
+        const noisyPi = addDirichletNoise(
+            baseModel.pi,
+            dirichletConcentration
+        ) as [number, number];
 
-        // Entraîner le modèle
-        model = baumWelch(velocities, model, emIterations);
+        const noisyA: [[number, number], [number, number]] = [
+            addDirichletNoise(baseModel.A[0], dirichletConcentration) as [number, number],
+            addDirichletNoise(baseModel.A[1], dirichletConcentration) as [number, number]
+        ];
+
+        const model: HMMModel = {
+            pi: noisyPi,
+            A: noisyA,
+            emissions: baseModel.emissions
+        };
+
+        // Entraîner avec Baum-Welch
+        const trainedModel = baumWelch(velocities, model, emIterations);
 
         // Calculer la log-vraisemblance
-        const logLikelihood = computeLogLikelihood(velocities, model);
+        const logLikelihood = computeLogLikelihood(velocities, trainedModel);
 
         // Garder le meilleur modèle
         if (logLikelihood > bestLogLikelihood) {
             bestLogLikelihood = logLikelihood;
-            bestModel = model;
+            bestModel = trainedModel;
         }
     }
 
     // S'assurer qu'on a un modèle valide
     if (!bestModel) {
-        const midThreshold = (velocityMin + velocityMax) / 2;
-        bestModel = initializeHMM(velocities, midThreshold);
-        bestModel = baumWelch(velocities, bestModel, emIterations);
+        bestModel = baumWelch(velocities, baseModel, emIterations);
     }
 
     // Classifier avec Viterbi en utilisant le meilleur modèle
