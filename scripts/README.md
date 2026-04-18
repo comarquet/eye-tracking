@@ -1,72 +1,72 @@
-# Scripts de test pour les métriques d'eye-tracking
+# Test Scripts for Eye-Tracking Metrics
 
-Ce dossier contient des scripts pour générer et tester les métriques d'eye-tracking de l'application.
+This folder contains scripts to generate and test the eye-tracking metrics of the application.
 
-## Scripts disponibles
+## Available Scripts
 
 ### 1. `generateTestCSV.mjs`
-Génère des fichiers CSV de test avec des données simples et prévisibles pour faciliter la vérification manuelle.
+Generates test CSV files with simple and predictable data for easy manual verification.
 
-**Fichiers générés dans `data/test/` :**
-- `test_all_metrics.csv` - Test complet de toutes les métriques
-- `test_aoi_metrics.csv` - Test des métriques AOI
-- `test_aoi_definitions.json` - Définitions des AOIs pour les tests
-- `test_simple_exact.csv` - Test avec des valeurs parfaitement rondes
-- `test_edge_cases.csv` - Test des cas limites
+**Files generated in `data/test/`:**
+- `test_all_metrics.csv` - Comprehensive test for all metrics
+- `test_aoi_metrics.csv` - AOI metrics test
+- `test_aoi_definitions.json` - AOI definitions for tests
+- `test_simple_exact.csv` - Test with perfectly round values
+- `test_edge_cases.csv` - Edge case tests
 
-**Exécution :**
+**Run:**
 ```bash
 npm run generate-test-csv
 ```
 
 ### 2. `testMetrics.mjs`
-Charge les fichiers CSV de test et calcule les métriques en utilisant le **code réel** de l'application (fichiers compilés dans `dist/`).
+Loads test CSV files and computes metrics using the **actual application code** (compiled files in `dist/`).
 
-**Métriques testées :**
-- Nombre de fixations
-- Durée totale, moyenne, médiane des fixations
-- Écart-type, min, max des durées
-- Nombre de saccades
-- Distance moyenne et vitesse moyenne des saccades
-- Longueur totale du scanpath
-- Aire du convex hull
-- Centre de gravité (pondéré par durée)
-- Dispersion spatiale
-- Surface explorée
-- Temps de première fixation (TTFF)
-- TTFF par AOI
-- Nombre de fixations par AOI
-- Détection I-DT et I-VT
+**Metrics tested:**
+- Fixation count
+- Total, mean, and median fixation duration
+- Standard deviation, min, max of durations
+- Saccade count
+- Mean saccade distance and velocity
+- Total scanpath length
+- Convex hull area
+- Center of gravity (duration-weighted)
+- Spatial dispersion
+- Explored surface area
+- Time to first fixation (TTFF)
+- TTFF per AOI
+- Fixation count per AOI
+- I-DT and I-VT detection
 
-**Exécution :**
+**Run:**
 
 ```bash
 npm run build && npm run generate-test-csv && npm run test-metrics
 ```
 
-## Vérification manuelle
+## Manual Verification
 
-Les fichiers CSV générés contiennent des valeurs rondes et simples pour faciliter la vérification manuelle :
+The generated CSV files contain round and simple values for easy manual verification:
 
 ### test_simple_exact.csv
-- 3 fixations aux positions (100,100), (200,100), (300,100)
-- Durées : 100ms, 200ms, 300ms
-- Résultats attendus :
-  - Durée moyenne : 200ms
-  - Durée médiane : 200ms
-  - Durée totale : 600ms
-  - Distance moyenne des saccades : 100px
-  - Longueur totale du scanpath : 200px
+- 3 fixations at positions (100,100), (200,100), (300,100)
+- Durations: 100ms, 200ms, 300ms
+- Expected results:
+  - Mean duration: 200ms
+  - Median duration: 200ms
+  - Total duration: 600ms
+  - Mean saccade distance: 100px
+  - Total scanpath length: 200px
 
 ### test_all_metrics.csv
-- 5 fixations formant un carré
-- Permet de tester toutes les métriques
-- Convex hull attendu : 40000 px² (carré de 200×200)
+- 5 fixations forming a square
+- Tests all metrics
+- Expected convex hull: 40000 px² (200x200 square)
 
 ### test_aoi_metrics.csv
-- 7 fixations réparties dans 3 AOIs rectangulaires
-- Permet de tester les métriques par zone d'intérêt
+- 7 fixations spread across 3 rectangular AOIs
+- Tests per-area-of-interest metrics
 
 ### test_edge_cases.csv
-- Fixation très courte (60ms) qui devrait être ignorée
-- Test du seuil de durée minimale (80ms)
+- Very short fixation (60ms) that should be ignored
+- Tests the minimum duration threshold (80ms)

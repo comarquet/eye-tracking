@@ -2,7 +2,7 @@ export function waitForImage(imgId: string): Promise<void> {
     return new Promise((resolve, reject) => {
         const img = document.getElementById(imgId) as HTMLImageElement | null;
         if (!img) {
-            reject(new Error(`Image avec id="${imgId}" introuvable`));
+            reject(new Error(`Image with id="${imgId}" not found`));
             return;
         }
 
@@ -12,7 +12,7 @@ export function waitForImage(imgId: string): Promise<void> {
         }
 
         img.addEventListener("load", () => resolve(), { once: true });
-        img.addEventListener("error", () => reject(new Error("Erreur de chargement de l'image")), {
+        img.addEventListener("error", () => reject(new Error("Image loading error")), {
             once: true,
         });
     });
@@ -23,10 +23,9 @@ export function setupCanvas(imgId: string, canvasId: string, forceResize: boolea
     const canvas = document.getElementById(canvasId) as HTMLCanvasElement | null;
 
     if (!img || !canvas) {
-        throw new Error(`Impossible de trouver ${imgId} ou ${canvasId} dans le DOM`);
+        throw new Error(`Cannot find ${imgId} or ${canvasId} in the DOM`);
     }
 
-    // Ne redimensionner que si nécessaire ou forcé
     if (forceResize || canvas.width !== img.width || canvas.height !== img.height) {
         canvas.width = img.width;
         canvas.height = img.height;
@@ -78,11 +77,10 @@ export function drawPolygonAOIs(
     const shouldClear = options.clearCanvas !== false;
     
     for (let i = 0; i < canvasIds.length; i++) {
-        // Ne pas redimensionner le canvas si on ne veut pas l'effacer
         const canvas = setupCanvas(imageIds[i], canvasIds[i], shouldClear);
         const ctx = canvas.getContext("2d");
         if (!ctx) {
-            console.error(`Impossible d'obtenir le contexte 2D pour ${canvasIds[i]}`);
+            console.error(`Cannot get 2D context for ${canvasIds[i]}`);
             continue;
         }
 
@@ -163,13 +161,13 @@ export function drawConvexHull(
 ): void {
     const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
     if (!canvas) {
-        console.error(`Canvas ${canvasId} introuvable`);
+        console.error(`Canvas ${canvasId} not found`);
         return;
     }
 
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D du canvas");
+        console.error("Cannot get 2D context for canvas");
         return;
     }
 
@@ -248,7 +246,7 @@ export function drawFixations(fixations: Fixation[]): void {
     const canvas = setupCanvas("stimulus-fix", "fixations");
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D du canvas fixations");
+        console.error("Cannot get 2D context for fixations canvas");
         return;
     }
 

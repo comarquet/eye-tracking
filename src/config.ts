@@ -120,5 +120,3 @@ export const POLYGON_AOIS_MAP: Record<string, PolygonAOI[]> = {
         }
     ]
 };
-
-export const POLYGON_AOIS: PolygonAOI[] = [];

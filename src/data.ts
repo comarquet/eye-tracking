@@ -2,12 +2,12 @@ import type { AlgorithmParameters } from "./parametersManager.js";
 import type { GazePoint } from "./types.js";
 
 // ============================================================================
-// CHARGEMENT DE DONNÉES CSV
+// CSV DATA LOADING
 // ============================================================================
 
 export async function loadRawGazeData(url: string): Promise<GazePoint[]> {
     const text = await fetch(url).then(r => {
-        if (!r.ok) throw new Error("Impossible de charger le CSV");
+        if (!r.ok) throw new Error("Failed to load CSV");
         return r.text();
     });
 
@@ -19,7 +19,7 @@ export async function loadRawGazeData(url: string): Promise<GazePoint[]> {
     const colT = header.indexOf("time");
 
     if (colX === -1 || colY === -1 || colT === -1) {
-        throw new Error("Colonnes x, y ou time absentes dans le CSV");
+        throw new Error("Missing x, y, or time columns in CSV");
     }
 
     const points: GazePoint[] = [];
@@ -39,7 +39,7 @@ export async function loadRawGazeData(url: string): Promise<GazePoint[]> {
 }
 
 // ============================================================================
-// EXPORT DE DONNÉES
+// DATA EXPORT
 // ============================================================================
 
 export interface ExportData {
@@ -122,7 +122,6 @@ export function buildExportData(
     autoAoiEnabled
   } = metricsData;
 
-  // Build predefined AOI data
   let predefinedAOI: ExportData['predefinedAOI'] = null;
   if (predefinedAoiEnabled && Object.keys(aoiTimes).length > 0) {
     predefinedAOI = {};
@@ -138,7 +137,6 @@ export function buildExportData(
     }
   }
 
-  // Build auto AOI data
   let autoAOI: ExportData['autoAOI'] = null;
   if (autoAoiEnabled && autoAOIs && autoAOIs.length > 0) {
     autoAOI = {};
@@ -153,7 +151,6 @@ export function buildExportData(
     }
   }
 
-  // Calculate saccade averages
   const avgSaccadeDist = saccades.length > 0
     ? saccades.reduce((s: number, a: any) => s + a.distance, 0) / saccades.length
     : 0;

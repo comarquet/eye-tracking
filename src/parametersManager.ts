@@ -8,8 +8,8 @@ export interface AlgorithmParameters {
   heatmapRadius: number;
   heatmapSigma: number;
   heatmapGamma: number;
-  predefinedAoiEnabled: number; // 0 = désactivé, 1 = activé
-  autoAoiEnabled: number; // 0 = désactivé, 1 = activé
+  predefinedAoiEnabled: number; // 0 = disabled, 1 = enabled
+  autoAoiEnabled: number; // 0 = disabled, 1 = enabled
   dbscanEpsilon: number;
   dbscanMinPoints: number;
   aoiPadding: number;
@@ -36,7 +36,7 @@ export class ParametersManager {
       max: 150,
       step: 5,
       defaultValue: 40,
-      label: 'Rayon spatial',
+      label: 'Spatial Radius',
       unit: 'px',
       algorithmType: 'IDT'
     },
@@ -45,7 +45,7 @@ export class ParametersManager {
       max: 500,
       step: 10,
       defaultValue: 80,
-      label: 'Durée minimale',
+      label: 'Min Duration',
       unit: 'ms',
       algorithmType: 'both'
     },
@@ -54,7 +54,7 @@ export class ParametersManager {
       max: 5.0,
       step: 0.1,
       defaultValue: 1.0,
-      label: 'Seuil de vélocité',
+      label: 'Velocity Threshold',
       unit: 'px/ms',
       algorithmType: 'IVT'
     },
@@ -63,7 +63,7 @@ export class ParametersManager {
       max: 50,
       step: 1,
       defaultValue: 10,
-      label: 'Itérations EM',
+      label: 'EM Iterations',
       unit: '',
       algorithmType: 'HMM'
     },
@@ -72,7 +72,7 @@ export class ParametersManager {
       max: 20,
       step: 1,
       defaultValue: 10,
-      label: 'Restarts Dirichlet',
+      label: 'Dirichlet Restarts',
       unit: '',
       algorithmType: 'HMM'
     },
@@ -81,7 +81,7 @@ export class ParametersManager {
       max: 50,
       step: 1,
       defaultValue: 10,
-      label: 'Concentration Dirichlet',
+      label: 'Dirichlet Concentration',
       unit: '',
       algorithmType: 'HMM'
     },
@@ -90,7 +90,7 @@ export class ParametersManager {
       max: 150,
       step: 5,
       defaultValue: 30,
-      label: 'Rayon',
+      label: 'Radius',
       unit: 'px',
       algorithmType: 'heatmap'
     },
@@ -117,7 +117,7 @@ export class ParametersManager {
       max: 1,
       step: 1,
       defaultValue: 1,
-      label: 'AOI prédéterminées',
+      label: 'Predefined AOIs',
       unit: '',
       algorithmType: 'predefinedAOI'
     },
@@ -126,7 +126,7 @@ export class ParametersManager {
       max: 1,
       step: 1,
       defaultValue: 0,
-      label: 'Détection auto AOI',
+      label: 'Auto AOI Detection',
       unit: '',
       algorithmType: 'autoAOI'
     },
@@ -135,7 +135,7 @@ export class ParametersManager {
       max: 300,
       step: 10,
       defaultValue: 100,
-      label: 'Rayon de voisinage',
+      label: 'Neighborhood Radius',
       unit: 'px',
       algorithmType: 'autoAOI'
     },
@@ -144,7 +144,7 @@ export class ParametersManager {
       max: 10,
       step: 1,
       defaultValue: 3,
-      label: 'Fixations min.',
+      label: 'Min Fixations',
       unit: '',
       algorithmType: 'autoAOI'
     },
@@ -153,7 +153,7 @@ export class ParametersManager {
       max: 100,
       step: 5,
       defaultValue: 20,
-      label: 'Marge',
+      label: 'Padding',
       unit: 'px',
       algorithmType: 'autoAOI'
     }
@@ -162,7 +162,6 @@ export class ParametersManager {
   private constructor() {
     this.listeners = new Set();
 
-    // Charger depuis localStorage ou utiliser les valeurs par défaut
     const loaded = this.loadFromLocalStorage();
     if (loaded) {
       this.parameters = loaded;
@@ -204,13 +203,10 @@ export class ParametersManager {
   public set(key: keyof AlgorithmParameters, value: number): void {
     const config = ParametersManager.CONFIG[key];
 
-    // Clamper la valeur entre min et max
     const clampedValue = Math.max(config.min, Math.min(config.max, value));
-
-    // Arrondir selon le step
     const steppedValue = Math.round(clampedValue / config.step) * config.step;
 
-    // Éviter les arrondis flottants (ex: 0.1 * 3 = 0.30000000000000004)
+    // Avoid floating-point rounding issues (e.g. 0.1 * 3 = 0.30000000000000004)
     const roundedValue = Math.round(steppedValue * 100) / 100;
 
     this.parameters[key] = roundedValue;
@@ -231,7 +227,6 @@ export class ParametersManager {
   public subscribe(callback: (params: AlgorithmParameters) => void): () => void {
     this.listeners.add(callback);
 
-    // Retourner une fonction pour se désabonner
     return () => {
       this.listeners.delete(callback);
     };
@@ -243,7 +238,7 @@ export class ParametersManager {
       try {
         listener(params);
       } catch (error) {
-        console.error('Erreur lors de la notification du listener:', error);
+        console.error('Error notifying listener:', error);
       }
     });
   }
@@ -253,7 +248,7 @@ export class ParametersManager {
       const json = JSON.stringify(this.parameters);
       localStorage.setItem('eyetracking_params', json);
     } catch (error) {
-      console.warn('Impossible de sauvegarder dans localStorage:', error);
+      console.warn('Cannot save to localStorage:', error);
     }
   }
 
@@ -264,7 +259,6 @@ export class ParametersManager {
 
       const parsed = JSON.parse(stored);
 
-      // Valider que toutes les clés sont présentes
       const keys: (keyof AlgorithmParameters)[] = [
         'spatialRadiusPx',
         'minDurationMs',
@@ -284,14 +278,14 @@ export class ParametersManager {
 
       for (const key of keys) {
         if (typeof parsed[key] !== 'number') {
-          console.warn('Paramètres localStorage invalides, utilisation des valeurs par défaut');
+          console.warn('Invalid localStorage parameters, using defaults');
           return null;
         }
       }
 
       return parsed as AlgorithmParameters;
     } catch (error) {
-      console.warn('Impossible de charger depuis localStorage:', error);
+      console.warn('Cannot load from localStorage:', error);
       return null;
     }
   }

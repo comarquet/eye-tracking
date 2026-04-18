@@ -1,11 +1,11 @@
 import type { Fixation, Point } from "./types.js";
 
 // ============================================================================
-// FONCTIONS UTILITAIRES
+// UTILITY FUNCTIONS
 // ============================================================================
 
 /**
- * Calcule la distance euclidienne entre deux points
+ * Computes the Euclidean distance between two points.
  */
 export function euclideanDistance(p1: Point, p2: Point): number {
     const dx = p1.x - p2.x;
@@ -14,41 +14,41 @@ export function euclideanDistance(p1: Point, p2: Point): number {
 }
 
 // ============================================================================
-// TYPES POUR LES STATISTIQUES
+// STATISTICS TYPES
 // ============================================================================
 
 export type Saccade = {
-    startFixation: number; // index de la fixation de départ
-    endFixation: number;   // index de la fixation d'arrivée
-    distance: number;      // distance euclidienne (px)
-    duration: number;      // durée de la saccade (ms)
-    velocity: number;      // vitesse moyenne (px/ms)
-    amplitude: number;     // amplitude en pixels (alias de distance)
-    direction: number;     // direction en radians (0 = droite, pi/2 = haut)
+    startFixation: number;  // start fixation index
+    endFixation: number;    // end fixation index
+    distance: number;       // Euclidean distance (px)
+    duration: number;       // saccade duration (ms)
+    velocity: number;       // average velocity (px/ms)
+    amplitude: number;      // amplitude in pixels (alias for distance)
+    direction: number;      // direction in radians (0 = right, pi/2 = up)
 };
 
 
 export type ScanpathMetrics = {
-    totalLength: number;           // longueur totale du scanpath (px)
-    convexHullArea: number;        // aire de l'enveloppe convexe (px²)
-    meanSaccadeLength: number;     // longueur moyenne des saccades
-    meanSaccadeVelocity: number;   // vitesse moyenne des saccades
-    fixationToSaccadeRatio: number; // ratio temps fixation / temps saccade
+    totalLength: number;           // total scanpath length (px)
+    convexHullArea: number;        // convex hull area (px²)
+    meanSaccadeLength: number;     // mean saccade length
+    meanSaccadeVelocity: number;   // mean saccade velocity
+    fixationToSaccadeRatio: number; // fixation time / saccade time ratio
 };
 
 export type SpatialDistribution = {
-    centerOfGravity: Point;        // centre de gravité des fixations
-    dispersion: number;            // dispersion spatiale (écart-type)
-    coverage: number;              // surface explorée (via convex hull)
+    centerOfGravity: Point;        // fixation center of gravity
+    dispersion: number;            // spatial dispersion (standard deviation)
+    coverage: number;              // explored area (via convex hull)
 };
 
 
 // ============================================================================
-// DÉTECTION DE SACCADES
+// SACCADE DETECTION
 // ============================================================================
 
 /**
- * Détecte les saccades entre fixations consécutives
+ * Detects saccades between consecutive fixations.
  */
 export function computeSaccades(fixations: Fixation[]): Saccade[] {
     const saccades: Saccade[] = [];
@@ -62,7 +62,7 @@ export function computeSaccades(fixations: Fixation[]): Saccade[] {
         const dy = end.y - start.y;
         const duration = end.startTime - start.endTime;
         const velocity = duration > 0 ? distance / duration : 0;
-        const direction = Math.atan2(-dy, dx); // -dy car y augmente vers le bas
+        const direction = Math.atan2(-dy, dx); // -dy because y increases downward
 
         saccades.push({
             startFixation: i - 1,
@@ -79,11 +79,11 @@ export function computeSaccades(fixations: Fixation[]): Saccade[] {
 }
 
 // ============================================================================
-// MÉTRIQUES DE SCANPATH
+// SCANPATH METRICS
 // ============================================================================
 
 /**
- * Calcule les métriques du scanpath (chemin de balayage visuel)
+ * Computes scanpath (visual scan path) metrics.
  */
 export function computeScanpathMetrics(
     fixations: Fixation[],
@@ -99,14 +99,11 @@ export function computeScanpathMetrics(
         };
     }
 
-    // Longueur totale du scanpath
     const totalLength = saccades.reduce((sum, s) => sum + s.distance, 0);
 
-    // Aire de l'enveloppe convexe
     const points = fixations.map(f => ({ x: f.x, y: f.y }));
     const convexHullArea = computeConvexHullArea(points);
 
-    // Moyennes des saccades
     const meanSaccadeLength = saccades.length > 0
         ? saccades.reduce((sum, s) => sum + s.distance, 0) / saccades.length
         : 0;
@@ -115,7 +112,6 @@ export function computeScanpathMetrics(
         ? saccades.reduce((sum, s) => sum + s.velocity, 0) / saccades.length
         : 0;
 
-    // Ratio temps fixation / temps saccade
     const totalFixationTime = fixations.reduce((sum, f) => sum + (f.endTime - f.startTime), 0);
     const totalSaccadeTime = saccades.reduce((sum, s) => sum + s.duration, 0);
     const fixationToSaccadeRatio = totalSaccadeTime > 0 ? totalFixationTime / totalSaccadeTime : 0;
@@ -130,11 +126,11 @@ export function computeScanpathMetrics(
 }
 
 // ============================================================================
-// DISTRIBUTION SPATIALE
+// SPATIAL DISTRIBUTION
 // ============================================================================
 
 /**
- * Analyse la distribution spatiale des fixations
+ * Analyzes the spatial distribution of fixations.
  */
 export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistribution {
     if (fixations.length === 0) {
@@ -145,12 +141,10 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
         };
     }
 
-    // Centre de gravité (pondéré par la durée)
+    // Duration-weighted center of gravity
     const totalDuration = fixations.reduce((sum, f) => sum + (f.endTime - f.startTime), 0);
 
-    // Protection contre division par zéro si toutes les fixations ont une durée nulle
     if (totalDuration === 0) {
-        // Fallback: moyenne simple non pondérée
         const cogX = fixations.reduce((sum, f) => sum + f.x, 0) / fixations.length;
         const cogY = fixations.reduce((sum, f) => sum + f.y, 0) / fixations.length;
         const points = fixations.map(f => ({ x: f.x, y: f.y }));
@@ -164,7 +158,7 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
     const cogX = fixations.reduce((sum, f) => sum + f.x * (f.endTime - f.startTime), 0) / totalDuration;
     const cogY = fixations.reduce((sum, f) => sum + f.y * (f.endTime - f.startTime), 0) / totalDuration;
 
-    // Dispersion (écart-type spatial pondéré)
+    // Weighted spatial dispersion (standard deviation)
     const cog = { x: cogX, y: cogY };
     const variance = fixations.reduce((sum, f) => {
         const dist = euclideanDistance(f, cog);
@@ -172,7 +166,7 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
     }, 0) / totalDuration;
     const dispersion = Math.sqrt(variance);
 
-    // Couverture (aire de l'enveloppe convexe)
+    // Coverage (convex hull area)
     const points = fixations.map(f => ({ x: f.x, y: f.y }));
     const coverage = computeConvexHullArea(points);
 
@@ -185,19 +179,18 @@ export function computeSpatialDistribution(fixations: Fixation[]): SpatialDistri
 
 
 // ============================================================================
-// FONCTIONS UTILITAIRES
+// UTILITY FUNCTIONS
 // ============================================================================
 
 /**
- * Calcule l'aire de l'enveloppe convexe (convex hull) d'un ensemble de points
- * Utilise l'algorithme de Graham scan
+ * Computes the convex hull area of a set of points using the Graham scan algorithm.
  */
 export function computeConvexHullArea(points: Point[]): number {
     if (points.length < 3) return 0;
 
     const hull = grahamScan(points);
 
-    // Calcul de l'aire par la formule du lacet (shoelace formula)
+    // Shoelace formula for polygon area
     let area = 0;
     for (let i = 0; i < hull.length; i++) {
         const j = (i + 1) % hull.length;
@@ -208,12 +201,12 @@ export function computeConvexHullArea(points: Point[]): number {
 }
 
 /**
- * Algorithme de Graham scan pour calculer l'enveloppe convexe
+ * Graham scan algorithm for computing the convex hull.
  */
 export function grahamScan(points: Point[]): Point[] {
     if (points.length < 3) return [...points];
 
-    // Trouver le point le plus bas (et le plus à gauche en cas d'égalité)
+    // Find the lowest point (leftmost in case of tie)
     let lowest = points[0];
     for (const p of points) {
         if (p.y > lowest.y || (p.y === lowest.y && p.x < lowest.x)) {
@@ -221,7 +214,7 @@ export function grahamScan(points: Point[]): Point[] {
         }
     }
 
-    // Trier les points par angle polaire par rapport au point le plus bas
+    // Sort points by polar angle relative to the lowest point
     const sorted = [...points].sort((a, b) => {
         if (a.x === lowest.x && a.y === lowest.y) return -1;
         if (b.x === lowest.x && b.y === lowest.y) return 1;
@@ -231,7 +224,6 @@ export function grahamScan(points: Point[]): Point[] {
 
         if (angleA !== angleB) return angleA - angleB;
 
-        // En cas d'égalité d'angle, prendre le plus proche
         const distA = euclideanDistance(a, lowest);
         const distB = euclideanDistance(b, lowest);
         return distA - distB;
@@ -250,10 +242,8 @@ export function grahamScan(points: Point[]): Point[] {
 }
 
 /**
- * Calcule le produit vectoriel pour déterminer l'orientation de trois points
+ * Computes the cross product to determine the orientation of three points.
  */
 function crossProduct(o: Point, a: Point, b: Point): number {
     return (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
 }
-
-

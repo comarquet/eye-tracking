@@ -1,179 +1,179 @@
 # Eye-Tracking Visualization Library
 
-Bibliothèque TypeScript pour l'analyse et la visualisation de données d'eye-tracking. Elle permet de détecter les fixations oculaires, générer des heatmaps, calculer des métriques avancées et identifier automatiquement les zones d'intérêt (AOI).
+TypeScript library for eye-tracking data analysis and visualization. It detects ocular fixations, generates heatmaps, computes advanced metrics, and automatically identifies areas of interest (AOI).
 
-## Table des matières
+## Table of Contents
 
 - [Installation](#installation)
-- [Structure du projet](#structure-du-projet)
-- [Types de données](#types-de-données)
-- [Algorithmes de détection](#algorithmes-de-détection)
-- [Modules principaux](#modules-principaux)
-- [Paramètres configurables](#paramètres-configurables)
-- [Export des données](#export-des-données)
+- [Project Structure](#project-structure)
+- [Data Types](#data-types)
+- [Detection Algorithms](#detection-algorithms)
+- [Main Modules](#main-modules)
+- [Configurable Parameters](#configurable-parameters)
+- [Data Export](#data-export)
 
 ## Installation
 
-### Prérequis
+### Prerequisites
 
 - Node.js (v18+)
 - TypeScript (^5.9.3)
 
-### Lancer l'application web
+### Running the Web Application
 
-Ouvrir `index.html` dans un navigateur après compilation. Un serveur local est recommandé pour éviter les problèmes CORS :
+Open `index.html` in a browser after compilation. A local server is recommended to avoid CORS issues:
 
 ```bash
 python3 -m http.server
 ```
 
-## Structure du projet
+## Project Structure
 
 ```
-visualisation/
+eye-tracking/
 ├── src/
-│   ├── main.ts              # Point d'entrée, orchestration
-│   ├── types.ts             # Définitions des types TypeScript
-│   ├── fixations.ts         # Algorithmes de détection (I-DT, I-VT, HMM)
-│   ├── statistics.ts        # Calcul des métriques (saccades, scanpath)
-│   ├── heatmap.ts           # Génération de heatmaps
-│   ├── aoi.ts               # Gestion des AOI (manuelles et automatiques via DBSCAN)
-│   ├── data.ts              # Chargement des données CSV et export JSON
-│   ├── canvasUtils.ts       # Utilitaires de dessin canvas
-│   ├── parametersManager.ts # Gestion centralisée des paramètres
-│   ├── controlPanel.ts      # Interface utilisateur
-│   └── config.ts            # Configuration et AOI prédéfinies
-├── dist/                    # JavaScript compilé
-├── data/                    # Datasets d'eye-tracking (CSV)
-├── images/                  # Images stimuli
-└── index.html               # Interface web
+│   ├── main.ts              # Entry point, orchestration
+│   ├── types.ts             # TypeScript type definitions
+│   ├── fixations.ts         # Detection algorithms (I-DT, I-VT, HMM)
+│   ├── statistics.ts        # Metrics computation (saccades, scanpath)
+│   ├── heatmap.ts           # Heatmap generation
+│   ├── aoi.ts               # AOI management (manual and automatic via DBSCAN)
+│   ├── data.ts              # CSV data loading and JSON export
+│   ├── canvasUtils.ts       # Canvas drawing utilities
+│   ├── parametersManager.ts # Centralized parameter management
+│   ├── controlPanel.ts      # User interface
+│   └── config.ts            # Configuration and predefined AOIs
+├── dist/                    # Compiled JavaScript
+├── data/                    # Eye-tracking datasets (CSV)
+├── images/                  # Stimulus images
+└── index.html               # Web interface
 ```
 
-## Types de données
+## Data Types
 
 ### GazePoint
 
-Représente un point de regard brut capturé par l'eye-tracker.
+Represents a raw gaze point captured by the eye-tracker.
 
 ```typescript
 type GazePoint = {
-    x: number;       // Coordonnée X en pixels
-    y: number;       // Coordonnée Y en pixels
-    t: number;       // Timestamp en millisecondes
-    weight?: number; // Poids optionnel pour la heatmap
+    x: number;       // X coordinate in pixels
+    y: number;       // Y coordinate in pixels
+    t: number;       // Timestamp in milliseconds
+    weight?: number; // Optional weight for the heatmap
 };
 ```
 
 ### Fixation
 
-Représente une fixation oculaire détectée.
+Represents a detected ocular fixation.
 
 ```typescript
 type Fixation = {
-    x: number;         // Position X du centre
-    y: number;         // Position Y du centre
-    startTime: number; // Début de la fixation (ms)
-    endTime: number;   // Fin de la fixation (ms)
-    index: number;     // Numéro de séquence
+    x: number;         // Center X position
+    y: number;         // Center Y position
+    startTime: number; // Fixation start time (ms)
+    endTime: number;   // Fixation end time (ms)
+    index: number;     // Sequence number
 };
 ```
 
 ### Saccade
 
-Représente un mouvement rapide entre deux fixations.
+Represents a rapid movement between two fixations.
 
 ```typescript
 type Saccade = {
-    startFixation: number;  // Index de la fixation de départ
-    endFixation: number;    // Index de la fixation d'arrivée
-    distance: number;       // Distance euclidienne (px)
-    duration: number;       // Durée (ms)
-    velocity: number;       // Vitesse moyenne (px/ms)
+    startFixation: number;  // Start fixation index
+    endFixation: number;    // End fixation index
+    distance: number;       // Euclidean distance (px)
+    duration: number;       // Duration (ms)
+    velocity: number;       // Average velocity (px/ms)
     amplitude: number;      // Amplitude (px)
-    direction: number;      // Direction en radians
+    direction: number;      // Direction in radians
 };
 ```
 
 ### PolygonAOI
 
-Définit une zone d'intérêt sous forme de polygone.
+Defines an area of interest as a polygon.
 
 ```typescript
 type PolygonAOI = {
-    id: string;          // Identifiant unique
-    vertices: Point[];   // Sommets du polygone [{x, y}, ...]
+    id: string;          // Unique identifier
+    vertices: Point[];   // Polygon vertices [{x, y}, ...]
 };
 ```
 
-## Algorithmes de détection
+## Detection Algorithms
 
-La bibliothèque propose trois algorithmes de détection des fixations :
+The library provides three fixation detection algorithms:
 
 ### I-DT (Dispersion-Threshold)
 
-Algorithme basé sur la dispersion spatiale. Regroupe les points consécutifs dont la dispersion reste inférieure à un seuil.
+Algorithm based on spatial dispersion. Groups consecutive points whose dispersion remains below a threshold.
 
 ```typescript
 import { computeFixationsIDT } from './fixations';
 
 const fixations = computeFixationsIDT(
-    gazePoints,      // Points de regard bruts
-    spatialRadiusPx, // Rayon spatial max (défaut: 40px)
-    minDurationMs    // Durée minimale (défaut: 80ms)
+    gazePoints,      // Raw gaze points
+    spatialRadiusPx, // Max spatial radius (default: 40px)
+    minDurationMs    // Minimum duration (default: 80ms)
 );
 ```
 
 ### I-VT (Velocity-Threshold)
 
-Algorithme basé sur la vélocité. Classifie chaque point selon sa vitesse par rapport au point précédent.
+Algorithm based on velocity. Classifies each point according to its speed relative to the previous point.
 
 ```typescript
 import { computeFixationsIVT } from './fixations';
 
 const fixations = computeFixationsIVT(
     gazePoints,
-    velocityThresholdPxMs, // Seuil de vélocité (défaut: 1.0 px/ms)
-    minDurationMs          // Durée minimale (défaut: 80ms)
+    velocityThresholdPxMs, // Velocity threshold (default: 1.0 px/ms)
+    minDurationMs          // Minimum duration (default: 80ms)
 );
 ```
 
 ### HMM (Hidden Markov Model)
 
-Modèle probabiliste à deux états (fixation/saccade). **Auto-adaptatif** : utilise un GMM pour l'initialisation des émissions, une estimation empirique de π et A, et un multistart avec bruit Dirichlet.
+Two-state probabilistic model (fixation/saccade). **Self-adaptive**: uses a GMM for emission initialization, empirical estimation of pi and A, and multistart with Dirichlet noise.
 
-**Les paramètres HMM ne sont pas exposés dans l'interface** car les valeurs par défaut sont optimales pour la plupart des cas. Pour un usage avancé via API:
+**HMM parameters are not exposed in the UI** because the default values are optimal for most cases. For advanced API usage:
 
 ```typescript
 import { computeFixationsHMM } from './fixations';
 
 const fixations = computeFixationsHMM(
     gazePoints,
-    minDurationMs,            // Durée minimale (défaut: 80ms)
-    emIterations,             // Nombre d'itérations Baum-Welch (défaut: 10)
-    numRestarts,              // Nombre de restarts Dirichlet (défaut: 10)
-    dirichletConcentration    // Concentration du bruit (défaut: 10)
+    minDurationMs,            // Minimum duration (default: 80ms)
+    emIterations,             // Number of Baum-Welch iterations (default: 10)
+    numRestarts,              // Number of Dirichlet restarts (default: 10)
+    dirichletConcentration    // Noise concentration (default: 10)
 );
 ```
 
-## Modules principaux
+## Main Modules
 
-### data.ts - Chargement des données
+### data.ts - Data Loading
 
 ```typescript
 import { loadRawGazeData } from './data';
 
-// Charger des données brutes (format: time,x,y)
+// Load raw data (format: time,x,y)
 const points = await loadRawGazeData('./data/image_raw.csv');
 ```
 
-**Format CSV attendu (données brutes)** :
+**Expected CSV format (raw data)**:
 ```csv
 time,x,y
 0.000000,507.82,396.67
 0.004167,507.82,394.56
 ```
 
-### statistics.ts - Métriques
+### statistics.ts - Metrics
 
 ```typescript
 import {
@@ -182,36 +182,36 @@ import {
     computeSpatialDistribution
 } from './statistics';
 
-// Calculer les saccades entre fixations
+// Compute saccades between fixations
 const saccades = computeSaccades(fixations);
 
-// Métriques du parcours visuel
+// Visual scanpath metrics
 const scanpath = computeScanpathMetrics(fixations, saccades);
-// Retourne: totalLength, convexHullArea, meanSaccadeLength,
-//           meanSaccadeVelocity, fixationToSaccadeRatio
+// Returns: totalLength, convexHullArea, meanSaccadeLength,
+//          meanSaccadeVelocity, fixationToSaccadeRatio
 
-// Distribution spatiale
+// Spatial distribution
 const spatial = computeSpatialDistribution(fixations);
-// Retourne: centerOfGravity, dispersion, coverage
+// Returns: centerOfGravity, dispersion, coverage
 ```
 
-### heatmap.ts 
+### heatmap.ts
 
 ```typescript
 import { renderHeatmap } from './heatmap';
 
-// Générer une heatmap sur le canvas actif
+// Generate a heatmap on the active canvas
 renderHeatmap(
-    gazePoints,    // Points de regard
-    radius,        // Rayon du kernel (défaut: 30)
-    sigma,         // Écart-type gaussien (défaut: 7)
-    gamma          // Correction gamma (défaut: 0.3)
+    gazePoints,    // Gaze points
+    radius,        // Kernel radius (default: 30)
+    sigma,         // Gaussian standard deviation (default: 7)
+    gamma          // Gamma correction (default: 0.3)
 );
 ```
 
-### aoi.ts - Gestion des AOI
+### aoi.ts - AOI Management
 
-Gère les aires d'intérêt (AOI) prédéfinies et automatiques.
+Manages predefined and automatic areas of interest (AOI).
 
 ```typescript
 import {
@@ -222,30 +222,30 @@ import {
     findFirstFixationInAOI
 } from './aoi';
 
-// Détecter les AOI automatiquement avec DBSCAN
+// Automatically detect AOIs with DBSCAN
 const autoAOIs = detectAutoAOIs(
     fixations,
-    epsilon,     // Rayon de clustering (défaut: 100px)
-    minPoints,   // Nombre min de fixations (défaut: 3)
-    padding      // Marge autour de l'enveloppe (défaut: 20px)
+    epsilon,     // Clustering radius (default: 100px)
+    minPoints,   // Minimum number of fixations (default: 3)
+    padding      // Margin around the hull (default: 20px)
 );
 
-// Calculer le temps passé dans chaque AOI
+// Compute time spent in each AOI
 const aoiTimes = computeAOITimes(fixations, aoiList);
 
-// Calculer le temps jusqu'à la première fixation par AOI
+// Compute time to first fixation per AOI
 const ttff = computeTimeToFirstFixationPerAOI(fixations, aoiList);
 
-// Vérifier si un point est dans un polygone
+// Check if a point is inside a polygon
 const isInside = pointInPolygon(point, polygon.vertices);
 
-// Trouver la première fixation dans une AOI
+// Find the first fixation in an AOI
 const firstFix = findFirstFixationInAOI(fixations, aoiList);
 ```
 
-### canvasUtils.ts - Utilitaires de dessin
+### canvasUtils.ts - Drawing Utilities
 
-Fonctions pour dessiner les fixations, AOI et autres éléments visuels sur le canvas.
+Functions for drawing fixations, AOIs, and other visual elements on the canvas.
 
 ```typescript
 import {
@@ -255,23 +255,23 @@ import {
     drawConvexHullForFixations
 } from './canvasUtils';
 
-// Configurer le canvas
+// Set up the canvas
 const canvas = setupCanvas("image-id", "canvas-id");
 
-// Dessiner les AOI automatiques (avec style pointillé)
+// Draw automatic AOIs (dashed style)
 drawPolygonAOIs(autoAOIs, "canvas-id", "image-id", { isDashed: true });
 
-// Dessiner les AOI prédéfinies (style normal)
+// Draw predefined AOIs (solid style)
 drawPolygonAOIs(predefinedAOIs, "canvas-id", "image-id");
 
-// Dessiner les fixations
+// Draw fixations
 drawFixations(fixations);
 
-// Dessiner l'enveloppe convexe des fixations
+// Draw convex hull of fixations
 drawConvexHullForFixations(fixations);
 ```
 
-### fixations.ts - Métriques de fixation
+### fixations.ts - Fixation Metrics
 
 ```typescript
 import {
@@ -280,86 +280,86 @@ import {
     computeFirstFixation
 } from './fixations';
 
-// Statistiques globales des fixations
+// Global fixation statistics
 const stats = computeFixationStatistics(fixations);
-// Retourne: count, meanDuration, totalDuration, minDuration, maxDuration,
-//           medianDuration, standardDeviation
+// Returns: count, meanDuration, totalDuration, minDuration, maxDuration,
+//          medianDuration, standardDeviation
 
-// Nombre de fixations par AOI
+// Fixation count per AOI
 const counts = computeFixationCountPerAOI(fixations, polygonAOIs);
 
-// Première fixation et latence
+// First fixation and latency
 const firstFix = computeFirstFixation(fixations, polygonAOIs);
-// Retourne: fixation, aoiId, latency
+// Returns: fixation, aoiId, latency
 ```
 
-## Paramètres configurables
+## Configurable Parameters
 
-Le `ParametersManager` centralise tous les paramètres via un singleton :
+The `ParametersManager` centralizes all parameters via a singleton:
 
 ```typescript
 import { ParametersManager } from './parametersManager';
 
 const params = ParametersManager.getInstance();
 
-// Lire un paramètre
+// Read a parameter
 const radius = params.get('spatialRadiusPx');
 
-// Modifier un paramètre
+// Update a parameter
 params.set('minDurationMs', 100);
 
-// Récupérer tous les paramètres
+// Get all parameters
 const allParams = params.getAll();
 
-// S'abonner aux changements
+// Subscribe to changes
 params.subscribe((key, value) => {
     console.log(`${key} changed to ${value}`);
 });
 
-// Réinitialiser
+// Reset to defaults
 params.reset();
 ```
 
-### Liste des paramètres
+### Parameter List
 
-| Paramètre | Description | Défaut |
-|-----------|-------------|--------|
-| `spatialRadiusPx` | Rayon spatial pour I-DT | 40 |
-| `minDurationMs` | Durée minimale d'une fixation | 80 |
-| `velocityThresholdPxMs` | Seuil de vélocité pour I-VT | 1.0 |
-| `hmmIterations` | Itérations Baum-Welch pour HMM | 10 |
-| `hmmRestarts` | Restarts Dirichlet pour HMM | 10 |
-| `hmmDirichletConcentration` | Concentration du bruit Dirichlet | 10 |
-| `heatmapRadius` | Rayon du kernel heatmap | 30 |
-| `heatmapSigma` | Sigma gaussien heatmap | 7 |
-| `heatmapGamma` | Correction gamma heatmap | 0.3 |
-| `dbscanEpsilon` | Rayon DBSCAN pour auto-AOI | 100 |
-| `dbscanMinPoints` | Points min pour auto-AOI | 3 |
-| `aoiPadding` | Marge autour des auto-AOI | 20 |
-| `predefinedAoiEnabled` | Activer AOI prédéfinies | 1 |
-| `autoAoiEnabled` | Activer AOI automatiques | 0 |
+| Parameter | Description | Default |
+|-----------|-------------|---------|
+| `spatialRadiusPx` | Spatial radius for I-DT | 40 |
+| `minDurationMs` | Minimum fixation duration | 80 |
+| `velocityThresholdPxMs` | Velocity threshold for I-VT | 1.0 |
+| `hmmIterations` | Baum-Welch iterations for HMM | 10 |
+| `hmmRestarts` | Dirichlet restarts for HMM | 10 |
+| `hmmDirichletConcentration` | Dirichlet noise concentration | 10 |
+| `heatmapRadius` | Heatmap kernel radius | 30 |
+| `heatmapSigma` | Heatmap Gaussian sigma | 7 |
+| `heatmapGamma` | Heatmap gamma correction | 0.3 |
+| `dbscanEpsilon` | DBSCAN radius for auto-AOI | 100 |
+| `dbscanMinPoints` | Minimum points for auto-AOI | 3 |
+| `aoiPadding` | Margin around auto-AOI | 20 |
+| `predefinedAoiEnabled` | Enable predefined AOIs | 1 |
+| `autoAoiEnabled` | Enable automatic AOIs | 0 |
 
-## Export des données
+## Data Export
 
 ```typescript
 import { buildExportData, downloadJson, generateFilename } from './data';
 
-// Construire l'objet d'export
+// Build the export object
 const exportData = buildExportData(
-    metricsData,  // Objet contenant toutes les métriques calculées
-    imageId,      // ID de l'image
-    algorithm,    // Algorithme utilisé ('IDT', 'IVT', 'HMM')
-    parameters    // Paramètres utilisés
+    metricsData,  // Object containing all computed metrics
+    imageId,      // Image ID
+    algorithm,    // Algorithm used ('IDT', 'IVT', 'HMM')
+    parameters    // Parameters used
 );
 
-// Générer un nom de fichier avec timestamp
+// Generate a filename with timestamp
 const filename = generateFilename(imageId);
 
-// Télécharger en JSON
+// Download as JSON
 downloadJson(exportData, filename);
 ```
 
-### Structure du JSON exporté
+### Exported JSON Structure
 
 ```json
 {

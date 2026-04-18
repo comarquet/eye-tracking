@@ -2,13 +2,11 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 
 // ============================================================================
-// SCRIPT DE TEST DES MÉTRIQUES
-// Ce script importe et utilise le CODE RÉEL de l'application pour
-// calculer les métriques sur les fichiers CSV de test
+// METRICS TEST SCRIPT
+// Imports and uses the ACTUAL application code to compute metrics
+// on the test CSV files.
 // ============================================================================
 
-// Import des fonctions de l'application (compilées)
-// NOTE: Vous devez compiler le TypeScript d'abord avec: tsc
 import {
     computeFixationsIDT,
     computeFixationsIVT,
@@ -27,7 +25,7 @@ import {
 const TEST_DIR = './data/test';
 
 // ============================================================================
-// UTILITAIRES
+// UTILITIES
 // ============================================================================
 
 function loadCSV(filename) {
@@ -36,7 +34,6 @@ function loadCSV(filename) {
     const lines = content.trim().split('\n');
     const points = [];
 
-    // Skip header
     for (let i = 1; i < lines.length; i++) {
         const [time, x, y] = lines[i].split(',').map(Number);
         points.push({ t: time, x, y });
@@ -62,81 +59,74 @@ function printMetric(name, value, unit = '') {
 }
 
 // ============================================================================
-// TEST 1 : MÉTRIQUES COMPLÈTES
+// TEST 1: COMPREHENSIVE METRICS
 // ============================================================================
 
 function testAllMetrics() {
     console.log('\n');
     printSeparator('=');
-    console.log('TEST 1 : MÉTRIQUES COMPLÈTES (test_all_metrics.csv)');
+    console.log('TEST 1: COMPREHENSIVE METRICS (test_all_metrics.csv)');
     printSeparator('=');
 
     const points = loadCSV('test_all_metrics.csv');
-    console.log(`\nChargé : ${points.length} points`);
+    console.log(`\nLoaded: ${points.length} points`);
 
-    // Détection des fixations avec I-DT
-    console.log('\n--- Détection I-DT (radius=30px, minDuration=80ms) ---');
+    console.log('\n--- I-DT Detection (radius=30px, minDuration=80ms) ---');
     const fixationsIDT = computeFixationsIDT(points, 30, 80);
-    console.log(`Fixations détectées : ${fixationsIDT.length}`);
+    console.log(`Fixations detected: ${fixationsIDT.length}`);
     fixationsIDT.forEach((f, i) => {
         const duration = f.endTime - f.startTime;
         console.log(`  Fix ${i + 1}: (${f.x.toFixed(1)}, ${f.y.toFixed(1)}) - ${(duration * 1000).toFixed(1)}ms`);
     });
 
-    // Statistiques des fixations
-    console.log('\n--- Statistiques des fixations ---');
+    console.log('\n--- Fixation Statistics ---');
     const fixStats = computeFixationStatistics(fixationsIDT);
-    printMetric('Nombre de fixations', fixStats.count);
-    printMetric('Durée TOTALE', fixStats.totalDuration, ' ms');
-    printMetric('Durée MOYENNE', fixStats.meanDuration, ' ms');
-    printMetric('Durée MÉDIANE', fixStats.medianDuration, ' ms');
-    printMetric('Écart-type', fixStats.stdDevDuration, ' ms');
-    printMetric('Durée MIN', fixStats.minDuration, ' ms');
-    printMetric('Durée MAX', fixStats.maxDuration, ' ms');
+    printMetric('Fixation count', fixStats.count);
+    printMetric('TOTAL duration', fixStats.totalDuration, ' ms');
+    printMetric('MEAN duration', fixStats.meanDuration, ' ms');
+    printMetric('MEDIAN duration', fixStats.medianDuration, ' ms');
+    printMetric('Std deviation', fixStats.stdDevDuration, ' ms');
+    printMetric('MIN duration', fixStats.minDuration, ' ms');
+    printMetric('MAX duration', fixStats.maxDuration, ' ms');
 
-    // Saccades
-    console.log('\n--- Métriques des saccades ---');
+    console.log('\n--- Saccade Metrics ---');
     const saccades = computeSaccades(fixationsIDT);
-    printMetric('Nombre de saccades', saccades.length);
+    printMetric('Saccade count', saccades.length);
     if (saccades.length > 0) {
         saccades.forEach((s, i) => {
-            console.log(`  Saccade ${i + 1}: distance=${s.distance.toFixed(2)}px, vitesse=${s.velocity.toFixed(4)} px/ms`);
+            console.log(`  Saccade ${i + 1}: distance=${s.distance.toFixed(2)}px, velocity=${s.velocity.toFixed(4)} px/ms`);
         });
         const meanDist = saccades.reduce((sum, s) => sum + s.distance, 0) / saccades.length;
         const meanVel = saccades.reduce((sum, s) => sum + s.velocity, 0) / saccades.length;
-        printMetric('Distance MOYENNE', meanDist, ' px');
-        printMetric('Vitesse MOYENNE', meanVel, ' px/ms');
+        printMetric('MEAN distance', meanDist, ' px');
+        printMetric('MEAN velocity', meanVel, ' px/ms');
     }
 
-    // Métriques du scanpath
-    console.log('\n--- Métriques du scanpath ---');
+    console.log('\n--- Scanpath Metrics ---');
     const scanpath = computeScanpathMetrics(fixationsIDT, saccades);
-    printMetric('Longueur TOTALE du scanpath', scanpath.totalLength, ' px');
-    printMetric('Aire convex hull', scanpath.convexHullArea, ' px²');
-    printMetric('Longueur moyenne saccades', scanpath.meanSaccadeLength, ' px');
-    printMetric('Vitesse moyenne saccades', scanpath.meanSaccadeVelocity, ' px/ms');
-    printMetric('Ratio fixation/saccade', scanpath.fixationToSaccadeRatio);
+    printMetric('TOTAL scanpath length', scanpath.totalLength, ' px');
+    printMetric('Convex hull area', scanpath.convexHullArea, ' px^2');
+    printMetric('Mean saccade length', scanpath.meanSaccadeLength, ' px');
+    printMetric('Mean saccade velocity', scanpath.meanSaccadeVelocity, ' px/ms');
+    printMetric('Fixation/saccade ratio', scanpath.fixationToSaccadeRatio);
 
-    // Distribution spatiale
-    console.log('\n--- Distribution spatiale ---');
+    console.log('\n--- Spatial Distribution ---');
     const spatial = computeSpatialDistribution(fixationsIDT);
-    printMetric('Centre de gravité X', spatial.centerOfGravity.x, ' px');
-    printMetric('Centre de gravité Y', spatial.centerOfGravity.y, ' px');
-    printMetric('Dispersion spatiale', spatial.dispersion, ' px');
-    printMetric('Surface explorée', spatial.coverage, ' px²');
+    printMetric('Center of gravity X', spatial.centerOfGravity.x, ' px');
+    printMetric('Center of gravity Y', spatial.centerOfGravity.y, ' px');
+    printMetric('Spatial dispersion', spatial.dispersion, ' px');
+    printMetric('Explored area', spatial.coverage, ' px^2');
 
-    // Première fixation
-    console.log('\n--- Temps de première fixation ---');
+    console.log('\n--- Time to First Fixation ---');
     const firstFix = computeFirstFixation(fixationsIDT, []);
     if (firstFix.fixation) {
-        printMetric('TTFF (latence)', firstFix.latency * 1000, ' ms');
-        printMetric('Position première fixation', `(${firstFix.fixation.x.toFixed(1)}, ${firstFix.fixation.y.toFixed(1)})`);
+        printMetric('TTFF (latency)', firstFix.latency * 1000, ' ms');
+        printMetric('First fixation position', `(${firstFix.fixation.x.toFixed(1)}, ${firstFix.fixation.y.toFixed(1)})`);
     }
 
-    // Test aussi avec I-VT
-    console.log('\n--- Détection I-VT (velocityThreshold=0.03 px/ms) ---');
+    console.log('\n--- I-VT Detection (velocityThreshold=0.03 px/ms) ---');
     const fixationsIVT = computeFixationsIVT(points, 0.03, 80);
-    console.log(`Fixations détectées : ${fixationsIVT.length}`);
+    console.log(`Fixations detected: ${fixationsIVT.length}`);
     fixationsIVT.forEach((f, i) => {
         const duration = f.endTime - f.startTime;
         console.log(`  Fix ${i + 1}: (${f.x.toFixed(1)}, ${f.y.toFixed(1)}) - ${(duration * 1000).toFixed(1)}ms`);
@@ -144,65 +134,58 @@ function testAllMetrics() {
 }
 
 // ============================================================================
-// TEST 2 : AOI - ZONES D'INTÉRÊT
+// TEST 2: AOI - AREAS OF INTEREST
 // ============================================================================
 
 function testAOIMetrics() {
     console.log('\n');
     printSeparator('=');
-    console.log('TEST 2 : MÉTRIQUES AOI (test_aoi_metrics.csv)');
+    console.log('TEST 2: AOI METRICS (test_aoi_metrics.csv)');
     printSeparator('=');
 
     const points = loadCSV('test_aoi_metrics.csv');
     const aois = loadAOIs('test_aoi_definitions.json');
 
-    console.log(`\nChargé : ${points.length} points`);
-    console.log(`AOIs chargées : ${aois.length}`);
+    console.log(`\nLoaded: ${points.length} points`);
+    console.log(`AOIs loaded: ${aois.length}`);
     aois.forEach(aoi => {
         console.log(`  - ${aoi.id}`);
     });
 
-    // Détection des fixations
     const fixations = computeFixationsIDT(points, 30, 80);
-    console.log(`\nFixations détectées : ${fixations.length}`);
+    console.log(`\nFixations detected: ${fixations.length}`);
 
-    // TTFF par AOI
-    console.log('\n--- Temps de première fixation par AOI ---');
+    console.log('\n--- Time to First Fixation per AOI ---');
     const ttffPerAOI = computeTimeToFirstFixationPerAOI(fixations, aois);
     Object.entries(ttffPerAOI).forEach(([aoiId, ttff]) => {
-        const value = ttff !== null ? `${(ttff * 1000).toFixed(2)} ms` : 'Jamais fixé';
+        const value = ttff !== null ? `${(ttff * 1000).toFixed(2)} ms` : 'Never fixated';
         printMetric(aoiId, value);
     });
 
-    // Nombre de fixations par AOI
-    console.log('\n--- Nombre de fixations par AOI ---');
+    console.log('\n--- Fixation Count per AOI ---');
     const countPerAOI = computeFixationCountPerAOI(fixations, aois);
     Object.entries(countPerAOI).forEach(([aoiId, count]) => {
         printMetric(aoiId, count, ' fixations');
     });
 
-    // Première fixation globale
-    console.log('\n--- Première fixation globale ---');
+    console.log('\n--- First Fixation (global) ---');
     const firstFix = computeFirstFixation(fixations, aois);
     if (firstFix.fixation) {
-        printMetric('Latence', firstFix.latency * 1000, ' ms');
+        printMetric('Latency', firstFix.latency * 1000, ' ms');
         printMetric('Position', `(${firstFix.fixation.x.toFixed(1)}, ${firstFix.fixation.y.toFixed(1)})`);
-        printMetric('AOI', firstFix.aoiId || 'Hors AOI');
+        printMetric('AOI', firstFix.aoiId || 'Outside AOI');
     }
 
-    // Détail de chaque fixation
-    console.log('\n--- Détail des fixations ---');
+    console.log('\n--- Fixation Details ---');
     fixations.forEach((f, i) => {
         const duration = (f.endTime - f.startTime) * 1000;
         const inAOI = aois.find(aoi => {
-            // Check if fixation is in AOI (point in polygon)
             return pointInPolygon({ x: f.x, y: f.y }, aoi.vertices);
         });
-        console.log(`  Fix ${i + 1}: (${f.x.toFixed(0)}, ${f.y.toFixed(0)}) - ${duration.toFixed(1)}ms - ${inAOI ? inAOI.id : 'HORS AOI'}`);
+        console.log(`  Fix ${i + 1}: (${f.x.toFixed(0)}, ${f.y.toFixed(0)}) - ${duration.toFixed(1)}ms - ${inAOI ? inAOI.id : 'OUTSIDE AOI'}`);
     });
 }
 
-// Point in polygon helper
 function pointInPolygon(point, vertices) {
     let inside = false;
     for (let i = 0, j = vertices.length - 1; i < vertices.length; j = i++) {
@@ -217,20 +200,20 @@ function pointInPolygon(point, vertices) {
 }
 
 // ============================================================================
-// TEST 3 : VALEURS SIMPLES ET EXACTES
+// TEST 3: SIMPLE AND EXACT VALUES
 // ============================================================================
 
 function testSimpleExact() {
     console.log('\n');
     printSeparator('=');
-    console.log('TEST 3 : VALEURS SIMPLES ET EXACTES (test_simple_exact.csv)');
+    console.log('TEST 3: SIMPLE AND EXACT VALUES (test_simple_exact.csv)');
     printSeparator('=');
 
     const points = loadCSV('test_simple_exact.csv');
-    console.log(`\nChargé : ${points.length} points`);
+    console.log(`\nLoaded: ${points.length} points`);
 
-    const fixations = computeFixationsIDT(points, 30, 50); // seuil plus bas pour ce test
-    console.log(`\nFixations détectées : ${fixations.length}`);
+    const fixations = computeFixationsIDT(points, 30, 50); // lower threshold for this test
+    console.log(`\nFixations detected: ${fixations.length}`);
 
     fixations.forEach((f, i) => {
         const duration = (f.endTime - f.startTime) * 1000;
@@ -238,34 +221,34 @@ function testSimpleExact() {
     });
 
     const fixStats = computeFixationStatistics(fixations);
-    console.log('\n--- Statistiques (valeurs exactes attendues) ---');
-    printMetric('Durée MOYENNE', fixStats.meanDuration, ' ms (attendu: 200.00)');
-    printMetric('Durée MÉDIANE', fixStats.medianDuration, ' ms (attendu: 200.00)');
-    printMetric('Durée TOTALE', fixStats.totalDuration, ' ms (attendu: 600.00)');
+    console.log('\n--- Statistics (expected exact values) ---');
+    printMetric('MEAN duration', fixStats.meanDuration, ' ms (expected: 200.00)');
+    printMetric('MEDIAN duration', fixStats.medianDuration, ' ms (expected: 200.00)');
+    printMetric('TOTAL duration', fixStats.totalDuration, ' ms (expected: 600.00)');
 
     const saccades = computeSaccades(fixations);
     const scanpath = computeScanpathMetrics(fixations, saccades);
-    console.log('\n--- Saccades (valeurs exactes attendues) ---');
-    printMetric('Longueur totale', scanpath.totalLength, ' px (attendu: 200.00)');
-    printMetric('Longueur moyenne', scanpath.meanSaccadeLength, ' px (attendu: 100.00)');
+    console.log('\n--- Saccades (expected exact values) ---');
+    printMetric('Total length', scanpath.totalLength, ' px (expected: 200.00)');
+    printMetric('Mean length', scanpath.meanSaccadeLength, ' px (expected: 100.00)');
 }
 
 // ============================================================================
-// TEST 4 : CAS LIMITES
+// TEST 4: EDGE CASES
 // ============================================================================
 
 function testEdgeCases() {
     console.log('\n');
     printSeparator('=');
-    console.log('TEST 4 : CAS LIMITES (test_edge_cases.csv)');
+    console.log('TEST 4: EDGE CASES (test_edge_cases.csv)');
     printSeparator('=');
 
     const points = loadCSV('test_edge_cases.csv');
-    console.log(`\nChargé : ${points.length} points`);
+    console.log(`\nLoaded: ${points.length} points`);
 
     const fixations = computeFixationsIDT(points, 30, 80);
-    console.log(`\nFixations détectées : ${fixations.length} (attendu: 3)`);
-    console.log('Note: La fixation de 60ms devrait être ignorée (< 80ms)');
+    console.log(`\nFixations detected: ${fixations.length} (expected: 3)`);
+    console.log('Note: The 60ms fixation should be ignored (< 80ms)');
 
     fixations.forEach((f, i) => {
         const duration = (f.endTime - f.startTime) * 1000;
@@ -274,14 +257,14 @@ function testEdgeCases() {
 }
 
 // ============================================================================
-// EXÉCUTION
+// EXECUTION
 // ============================================================================
 
-console.log('\n╔════════════════════════════════════════════════════════════════╗');
-console.log('║  TEST DES MÉTRIQUES AVEC LE CODE RÉEL DE L\'APPLICATION         ║');
-console.log('╚════════════════════════════════════════════════════════════════╝');
-console.log('\nCe script utilise les fonctions RÉELLES de fixations.ts et');
-console.log('statistics.ts pour calculer les métriques sur les CSV de test.');
+console.log('\n================================================================');
+console.log('  METRICS TEST USING ACTUAL APPLICATION CODE');
+console.log('================================================================');
+console.log('\nThis script uses the ACTUAL functions from fixations.ts and');
+console.log('statistics.ts to compute metrics on test CSV files.');
 
 try {
     testAllMetrics();
@@ -291,12 +274,12 @@ try {
 
     console.log('\n');
     printSeparator('=');
-    console.log('✓ TOUS LES TESTS TERMINÉS');
+    console.log('ALL TESTS COMPLETED');
     printSeparator('=');
 
 } catch (error) {
-    console.error('\n❌ ERREUR lors de l\'exécution des tests:');
+    console.error('\nERROR while running tests:');
     console.error(error.message);
-    console.error('\n💡 Assurez-vous d\'avoir compilé le TypeScript avec: npm run build ou tsc');
-    console.error('💡 Et d\'avoir généré les fichiers CSV avec: node scripts/generateTestCSV.mjs\n');
+    console.error('\nMake sure you have compiled TypeScript with: npm run build or tsc');
+    console.error('And generated the CSV files with: node scripts/generateTestCSV.mjs\n');
 }

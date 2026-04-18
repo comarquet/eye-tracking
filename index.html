@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="fr">
+<html lang="en">
 
 <head>
   <meta charset="UTF-8" />
-  <title>Heatmap + séquence de fixations</title>
+  <title>Heatmap + Fixation Sequence</title>
   <style>
     body {
       font-family: Arial, sans-serif;
@@ -11,7 +11,7 @@
       padding: 0;
     }
 
-    /* Bouton toggle */
+    /* Toggle button */
     .panel-toggle {
       position: fixed;
       top: 20px;
@@ -36,7 +36,7 @@
       background-color: #0056b3;
     }
 
-    /* Layout principal */
+    /* Main layout */
     .main-container {
       display: flex;
       gap: 0;
@@ -73,7 +73,7 @@
       overflow-x: auto;
     }
 
-    /* Contrôles existants */
+    /* Controls */
     .controls {
       padding: 15px;
       background-color: #ffffff;
@@ -102,7 +102,7 @@
       margin-bottom: 0;
     }
 
-    /* Panneau de configuration */
+    /* Configuration panel */
     .control-panel {
       background-color: #ffffff;
       border-radius: 8px;
@@ -264,7 +264,7 @@
       border-radius: 3px;
     }
 
-    /* Viewers et métriques */
+    /* Viewers and metrics */
     .viewer {
       position: relative;
       display: inline-block;
@@ -315,7 +315,7 @@
       color: #333;
     }
 
-    /* Responsive */
+    /* Responsive layout */
     @media (max-width: 1200px) {
       .main-container {
         flex-direction: column;
@@ -346,9 +346,9 @@
   <div class="main-container">
     <aside class="sidebar collapsed">
       <div class="controls">
-        <label for="image-select">Sélectionner une image:</label>
+        <label for="image-select">Select an image:</label>
         <select id="image-select">
-          <optgroup label="Images réelles">
+          <optgroup label="Real images">
             <option value="i05june05_static_street_boston_p1010764">i05june05 - Street Boston</option>
             <option value="i1032358">i1032358</option>
             <option value="i1032393">i1032393</option>
@@ -359,7 +359,7 @@
           </optgroup>
         </select>
 
-        <label for="algorithm-select">Algorithme de détection:</label>
+        <label for="algorithm-select">Detection algorithm:</label>
         <select id="algorithm-select">
           <option value="IDT">I-DT (Dispersion-Threshold)</option>
           <option value="IVT">I-VT (Velocity-Threshold)</option>
@@ -372,28 +372,28 @@
 
     <main class="content-area">
       <div id="images-section" class="comparison">
-        <h2>Visualisations</h2>
+        <h2>Visualizations</h2>
         <div class="viewer" id="viewer-fix">
-          <img id="stimulus-fix" alt="Stimulus avec fixations" width="900" />
+          <img id="stimulus-fix" alt="Stimulus with fixations" width="900" />
           <canvas id="fixations"></canvas>
           <canvas id="aoi-fix"></canvas>
         </div>
 
         <div class="viewer" id="viewer-heat">
-          <img id="stimulus-heat" alt="Stimulus avec heatmap" width="900" />
+          <img id="stimulus-heat" alt="Stimulus with heatmap" width="900" />
           <canvas id="heatmap"></canvas>
           <canvas id="aoi-heat"></canvas>
         </div>
       </div>
 
       <div id="aoi-metrics-section" class="comparison">
-        <h2>Métriques d'AOI</h2>
+        <h2>AOI Metrics</h2>
         <div id="aoi-metrics-display" class="comparison-metrics"></div>
         <div id="aoi-histograms" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(400px, 1fr)); gap: 20px; margin-top: 20px;"></div>
       </div>
 
       <div id="general-metrics-section" class="comparison">
-        <h2>Métriques générales</h2>
+        <h2>General Metrics</h2>
         <div id="general-metrics-display" class="comparison-metrics"></div>
         <div id="fixation-histograms"></div>
       </div>

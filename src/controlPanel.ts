@@ -19,7 +19,7 @@ export class ControlPanel {
   constructor(containerId: string, options?: ControlPanelOptions) {
     const container = document.getElementById(containerId);
     if (!container) {
-      throw new Error(`Élément ${containerId} introuvable`);
+      throw new Error(`Element ${containerId} not found`);
     }
     this.container = container;
     this.paramsManager = ParametersManager.getInstance();
@@ -32,7 +32,6 @@ export class ControlPanel {
     this.attachEventListeners();
     this.updateSliders();
 
-    // S'abonner aux changements de paramètres pour synchroniser les sliders
     this.paramsManager.subscribe(() => {
       this.updateSliders();
     });
@@ -42,13 +41,13 @@ export class ControlPanel {
     const html = `
       <div class="control-panel">
         <div class="control-panel-header">
-          <h3>Paramètres</h3>
+          <h3>Parameters</h3>
           <div class="control-panel-actions">
-            <button id="reset-params" class="reset-button" title="Réinitialiser aux valeurs par défaut">
-              Réinitialiser
+            <button id="reset-params" class="reset-button" title="Reset to default values">
+              Reset
             </button>
-            <button id="export-json" class="export-button" title="Exporter les métriques en JSON" disabled>
-              Exporter JSON
+            <button id="export-json" class="export-button" title="Export metrics as JSON" disabled>
+              Export JSON
             </button>
           </div>
         </div>
@@ -68,7 +67,7 @@ export class ControlPanel {
           ${this.renderSlider('velocityThresholdPxMs')}
         </div>
 
-        <!-- HMM: auto-adaptatif, pas de paramètres à tuner -->
+        <!-- HMM: self-adaptive, no parameters to tune -->
 
         <div class="control-section" data-algorithm="heatmap">
           <h4>Heatmap</h4>
@@ -78,20 +77,20 @@ export class ControlPanel {
         </div>
 
         <div class="control-section" data-algorithm="predefinedAOI">
-          <h4>AOI prédéterminées</h4>
+          <h4>Predefined AOIs</h4>
           <div class="control-group">
             <label for="toggle-predefinedAoi" style="cursor: pointer;">
-              <span class="param-label">Activer</span>
+              <span class="param-label">Enable</span>
               <input type="checkbox" id="toggle-predefinedAoi" ${this.paramsManager.get('predefinedAoiEnabled') ? 'checked' : ''} />
             </label>
           </div>
         </div>
 
         <div class="control-section" data-algorithm="autoAOI">
-          <h4>Détection auto des AOI</h4>
+          <h4>Automatic AOI Detection</h4>
           <div class="control-group">
             <label for="toggle-autoAoi" style="cursor: pointer;">
-              <span class="param-label">Activer</span>
+              <span class="param-label">Enable</span>
               <input type="checkbox" id="toggle-autoAoi" ${this.paramsManager.get('autoAoiEnabled') ? 'checked' : ''} />
             </label>
           </div>
@@ -170,16 +169,13 @@ export class ControlPanel {
   }
 
   private attachEventListeners(): void {
-    // Event listeners pour les sliders - généré dynamiquement depuis CONFIG
     (Object.keys(ParametersManager.CONFIG) as (keyof AlgorithmParameters)[])
       .filter(key => key !== 'predefinedAoiEnabled' && key !== 'autoAoiEnabled')
       .forEach(key => this.attachSliderListeners(key));
 
-    // Event listeners pour les toggles
     this.attachToggleListener('toggle-predefinedAoi', 'predefinedAoiEnabled');
     this.attachToggleListener('toggle-autoAoi', 'autoAoiEnabled', 'autoAoi-params');
 
-    // Event listener pour le bouton reset
     const resetButton = document.getElementById('reset-params');
     if (resetButton) {
       resetButton.addEventListener('click', () => {
@@ -188,7 +184,6 @@ export class ControlPanel {
       });
     }
 
-    // Event listener pour le bouton d'export JSON
     const exportButton = document.getElementById('export-json');
     if (exportButton) {
       exportButton.addEventListener('click', () => {

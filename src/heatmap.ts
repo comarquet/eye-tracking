@@ -106,7 +106,7 @@ export function renderHeatmap(points: GazePoint[], radius: number, sigma: number
     const canvas = setupCanvas("stimulus-heat", "heatmap");
     const ctx = canvas.getContext("2d");
     if (!ctx) {
-        console.error("Impossible d'obtenir le contexte 2D du canvas heatmap");
+        console.error("Cannot get 2D context for heatmap canvas");
         return;
     }
 

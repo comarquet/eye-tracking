@@ -26,7 +26,6 @@ import { ParametersManager } from "./parametersManager.js";
 import { ControlPanel } from "./controlPanel.js";
 import type { PolygonAOI } from "./types.js";
 
-// Variables pour stocker les données d'export
 let lastComputedMetrics: any = null;
 let currentImageId: string = '';
 let currentAlgorithm: string = 'IDT';
@@ -76,7 +75,6 @@ async function processImage(imageId: string) {
 
     const POLYGON_AOIS = renamePredefinedAOIs(POLYGON_AOIS_MAP[imageId] || []);
 
-    // Toujours nettoyer les canvas AOI au début
     const canvasIds = ["aoi-fix", "aoi-heat"];
     canvasIds.forEach(canvasId => {
       const canvas = document.getElementById(canvasId) as HTMLCanvasElement;
@@ -88,12 +86,10 @@ async function processImage(imageId: string) {
       }
     });
 
-    // Dessiner les AOI prédéterminées si activées
     if (params.predefinedAoiEnabled) {
       drawPolygonAOIs(POLYGON_AOIS, undefined, undefined, { clearCanvas: false });
     }
 
-    // Détection automatique des AOI si activée
     let autoAOIs: AutoAOI[] = [];
     if (params.autoAoiEnabled) {
       autoAOIs = detectAutoAOIs(
@@ -121,11 +117,9 @@ async function processImage(imageId: string) {
     const ttff = params.predefinedAoiEnabled ? computeTimeToFirstFixationPerAOI(fixations, POLYGON_AOIS) : {};
     const fixCount = params.predefinedAoiEnabled ? computeFixationCountPerAOI(fixations, POLYGON_AOIS) : {};
 
-    // Calculer les métriques pour les AOI automatiques
     const autoAoiTtff = params.autoAoiEnabled && autoAOIs.length > 0 ? computeTimeToFirstFixationPerAOI(fixations, autoAOIs) : {};
     const autoAoiTimes = params.autoAoiEnabled && autoAOIs.length > 0 ? computeAOITimes(fixations, autoAOIs) : {};
 
-    // Affichage des métriques sur la page
     displayMetrics({
       saccades,
       fixStats,
@@ -144,7 +138,7 @@ async function processImage(imageId: string) {
       autoAoiEnabled: params.autoAoiEnabled
     });
   } catch (err) {
-    console.error("Erreur lors du traitement de l'image:", err);
+    console.error("Error processing image:", err);
   }
 }
 
@@ -171,28 +165,28 @@ function createAOIMetricsTableHTML(
         <table style="width: 100%; border-collapse: collapse; font-size: 14px; background: white; border: 1px solid #ddd; border-radius: 5px;">
           <thead style="background-color: ${config.headerColor}; color: white;">
             <tr>
-              <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Métrique</th>
+              <th style="padding: 12px; text-align: left; border: 1px solid #ddd;">Metric</th>
               ${aoiIds.map(id => `<th style="padding: 12px; text-align: center; border: 1px solid #ddd;">${id}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
             <tr style="background-color: #f8f9fa;">
-              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Nombre de fixations</td>
+              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Fixation Count</td>
               ${aoiIds.map(id => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${getFixationCount(id)}</td>`).join('')}
             </tr>
             <tr>
-              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps total (ms)</td>
+              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Total Time (ms)</td>
               ${aoiIds.map(id => `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${getTotalTime(id).toFixed(0)}</td>`).join('')}
             </tr>
             <tr style="background-color: #f8f9fa;">
               <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">TTFF (ms)</td>
               ${aoiIds.map(id => {
                 const ttffVal = getTTFF(id);
-                return `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${ttffVal !== null ? ttffVal.toFixed(0) : 'Jamais'}</td>`;
+                return `<td style="padding: 10px; text-align: center; border: 1px solid #ddd;">${ttffVal !== null ? ttffVal.toFixed(0) : 'Never'}</td>`;
               }).join('')}
             </tr>
             <tr>
-              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Temps moyen par fixation (ms)</td>
+              <td style="padding: 10px; font-weight: bold; border: 1px solid #ddd;">Mean Time per Fixation (ms)</td>
               ${aoiIds.map(id => {
                 const count = getFixationCount(id);
                 const avgTimePerFix = count > 0 ? (getTotalTime(id) / count).toFixed(0) : '0';
@@ -207,10 +201,8 @@ function createAOIMetricsTableHTML(
 }
 
 function displayMetrics(data: any) {
-  // Stocker les métriques pour l'export
   lastComputedMetrics = data;
 
-  // Activer le bouton d'export
   if (controlPanelInstance) {
     controlPanelInstance.setExportEnabled(true);
   }
@@ -230,28 +222,24 @@ function displayMetrics(data: any) {
     ? (saccades.reduce((s: number, a: any) => s + a.velocity, 0) / saccades.length).toFixed(4)
     : '0';
 
-  // Vérifier si des AOI sont actives
   const hasPredefinedAOI = predefinedAoiEnabled && Object.keys(aoiTimes).length > 0;
   const hasAutoAOI = autoAoiEnabled && autoAOIs && autoAOIs.length > 0;
   const hasAnyAOI = hasPredefinedAOI || hasAutoAOI;
 
-  // Afficher/masquer la section AOI
   if (aoiMetricsSection) {
     aoiMetricsSection.style.display = hasAnyAOI ? 'block' : 'none';
   }
 
-  // Nettoyer le conteneur des histogrammes AOI
   const aoiHistogramsContainer = document.getElementById('aoi-histograms');
   if (aoiHistogramsContainer) {
     aoiHistogramsContainer.innerHTML = '';
   }
 
-  // Métriques AOI prédéterminées
   let predefinedAoiMetricsHTML = '';
   if (hasPredefinedAOI) {
     const aoiIds = Object.keys(aoiTimes);
     predefinedAoiMetricsHTML = createAOIMetricsTableHTML(
-      { title: 'AOI prédéterminées', headerColor: '#28a745', marginTop: '0' },
+      { title: 'Predefined AOIs', headerColor: '#28a745', marginTop: '0' },
       aoiIds,
       (id) => fixCount[id] as number,
       (id) => aoiTimes[id] as number,
@@ -259,7 +247,6 @@ function displayMetrics(data: any) {
     );
   }
 
-  // Métriques AOI automatiques
   let autoAoiMetricsHTML = '';
   if (hasAutoAOI) {
     const aoiIds = autoAOIs.map((aoi: any) => aoi.id);
@@ -272,10 +259,10 @@ function displayMetrics(data: any) {
 
     autoAoiMetricsHTML = createAOIMetricsTableHTML(
       {
-        title: 'AOI automatiques',
+        title: 'Automatic AOIs',
         headerColor: '#007bff',
         marginTop: hasPredefinedAOI ? '30px' : '0',
-        subtitle: `${autoAOIs.length} détectée${autoAOIs.length > 1 ? 's' : ''}`
+        subtitle: `${autoAOIs.length} detected`
       },
       aoiIds,
       (id) => autoFixCountMap[id],
@@ -284,15 +271,13 @@ function displayMetrics(data: any) {
     );
   }
 
-  // Remplir le conteneur des métriques AOI
   aoiMetricsContainer.innerHTML = `${predefinedAoiMetricsHTML}${autoAoiMetricsHTML}`;
 
-  // Créer le tableau des fixations
-  let fixationsTableHTML = '<div style="grid-column: 1 / -1;"><h3 style="margin-top: 30px; margin-bottom: 10px;">Détails des fixations</h3>';
+  let fixationsTableHTML = '<div style="grid-column: 1 / -1;"><h3 style="margin-top: 30px; margin-bottom: 10px;">Fixation Details</h3>';
   fixationsTableHTML += '<div style="max-height: 400px; overflow-y: auto; border: 1px solid #ddd; border-radius: 5px;">';
   fixationsTableHTML += '<table style="width: 100%; border-collapse: collapse; font-size: 12px;">';
   fixationsTableHTML += '<thead style="position: sticky; top: 0; background-color: #f8f9fa; border-bottom: 2px solid #dee2e6;">';
-  fixationsTableHTML += '<tr><th style="padding: 8px; text-align: left;">#</th><th style="padding: 8px; text-align: right;">X</th><th style="padding: 8px; text-align: right;">Y</th><th style="padding: 8px; text-align: right;">Durée (ms)</th><th style="padding: 8px; text-align: right;">Latence depuis début (ms)</th><th style="padding: 8px; text-align: right;">% Temps</th></tr>';
+  fixationsTableHTML += '<tr><th style="padding: 8px; text-align: left;">#</th><th style="padding: 8px; text-align: right;">X</th><th style="padding: 8px; text-align: right;">Y</th><th style="padding: 8px; text-align: right;">Duration (ms)</th><th style="padding: 8px; text-align: right;">Latency from Start (ms)</th><th style="padding: 8px; text-align: right;">% Time</th></tr>';
   fixationsTableHTML += '</thead><tbody>';
 
   fixations.forEach((fix: any, idx: number) => {
@@ -310,56 +295,54 @@ function displayMetrics(data: any) {
   });
   fixationsTableHTML += '</tbody></table></div></div>';
 
-  // Remplir le conteneur des métriques générales
   generalMetricsContainer.innerHTML = `
     <div class="metric-card">
-      <h3>Nombre de fixations</h3>
+      <h3>Fixation Count</h3>
       <div class="value">${fixStats.count}</div>
     </div>
     <div class="metric-card">
-      <h3>Durée moyenne fixations</h3>
+      <h3>Mean Fixation Duration</h3>
       <div class="value">${fixStats.meanDuration.toFixed(0)} ms</div>
     </div>
     <div class="metric-card">
-      <h3>Durée médiane fixations</h3>
+      <h3>Median Fixation Duration</h3>
       <div class="value">${fixStats.medianDuration.toFixed(0)} ms</div>
     </div>
     <div class="metric-card">
-      <h3>Temps total de fixations</h3>
+      <h3>Total Fixation Time</h3>
       <div class="value">${totalFixationTime.toFixed(0)} ms</div>
     </div>
     <div class="metric-card">
-      <h3>Nombre de saccades</h3>
+      <h3>Saccade Count</h3>
       <div class="value">${saccades.length}</div>
     </div>
     <div class="metric-card">
-      <h3>Distance moyenne saccades</h3>
+      <h3>Mean Saccade Distance</h3>
       <div class="value">${avgSaccadeDist} px</div>
     </div>
     <div class="metric-card">
-      <h3>Vitesse moyenne saccades</h3>
+      <h3>Mean Saccade Velocity</h3>
       <div class="value">${avgSaccadeVel} px/ms</div>
     </div>
     <div class="metric-card">
-      <h3>Longueur totale scanpath</h3>
+      <h3>Total Scanpath Length</h3>
       <div class="value">${scanpathMetrics.totalLength.toFixed(0)} px</div>
     </div>
     <div class="metric-card">
-      <h3>Surface explorée</h3>
+      <h3>Explored Area</h3>
       <div class="value">${scanpathMetrics.convexHullArea.toFixed(0)} px²</div>
     </div>
     <div class="metric-card">
-      <h3>Dispersion spatiale</h3>
+      <h3>Spatial Dispersion</h3>
       <div class="value">${spatialDist.dispersion.toFixed(0)} px</div>
     </div>
     <div class="metric-card">
-      <h3>Centre de gravité</h3>
+      <h3>Center of Gravity</h3>
       <div class="value">(${spatialDist.centerOfGravity.x.toFixed(0)}, ${spatialDist.centerOfGravity.y.toFixed(0)})</div>
     </div>
     ${fixationsTableHTML}
   `;
 
-  // Créer les histogrammes
   createFixationHistograms(fixations, totalFixationTime);
   if (hasPredefinedAOI) {
     createAOIProportionHistogram('predefined', fixCount);
@@ -381,16 +364,16 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
   const latencies = fixations.map((f: any) => f.startTime);
   const proportions = fixations.map((f: any) => ((f.endTime - f.startTime) / totalFixationTime) * 100);
 
-  let html = '<h3 style="margin-top: 30px; margin-bottom: 15px;">Graphiques des fixations</h3>';
+  let html = '<h3 style="margin-top: 30px; margin-bottom: 15px;">Fixation Charts</h3>';
   html += '<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 30px;">';
   
   html += '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
-  html += '<h4 style="margin-top: 0; font-size: 14px;">Latence depuis le début (ms)</h4>';
+  html += '<h4 style="margin-top: 0; font-size: 14px;">Latency from Start (ms)</h4>';
   html += '<canvas id="latency-line-chart" width="400" height="200"></canvas>';
   html += '</div>';
   
   html += '<div style="background: white; padding: 15px; border: 1px solid #ddd; border-radius: 5px;">';
-  html += '<h4 style="margin-top: 0; font-size: 14px;">Proportion du temps total par fixation</h4>';
+  html += '<h4 style="margin-top: 0; font-size: 14px;">Proportion of Total Time per Fixation</h4>';
   html += '<canvas id="proportion-bar-chart" width="400" height="200"></canvas>';
   html += '</div>';
   
@@ -398,8 +381,8 @@ function createFixationHistograms(fixations: any[], totalFixationTime: number) {
   container.innerHTML = html;
 
   setTimeout(() => {
-    drawLineChart('latency-line-chart', latencies, 'Latence (ms)', '#28a745');
-    drawBarChart('proportion-bar-chart', proportions, '% du temps total', '#dc3545', { mode: 'array' });
+    drawLineChart('latency-line-chart', latencies, 'Latency (ms)', '#28a745');
+    drawBarChart('proportion-bar-chart', proportions, '% of total time', '#dc3545', { mode: 'array' });
   }, 0);
 }
 
@@ -415,7 +398,7 @@ function createAOIHistogram(canvasId: string, title: string, proportions: any, c
   container.innerHTML += aoiHTML;
 
   setTimeout(() => {
-    drawBarChart(canvasId, proportions, '% des fixations', color, { mode: 'object' });
+    drawBarChart(canvasId, proportions, '% of fixations', color, { mode: 'object' });
   }, 0);
 }
 
@@ -430,8 +413,8 @@ function createAOIProportionHistogram(
   }
 
   const config = type === 'predefined'
-    ? { id: 'predefined-aoi-proportion-histogram', title: 'Proportion de fixations par AOI prédéterminée', color: '#28a745' }
-    : { id: 'auto-aoi-proportion-histogram', title: 'Proportion de fixations par AOI automatique', color: '#007bff' };
+    ? { id: 'predefined-aoi-proportion-histogram', title: 'Fixation Proportion per Predefined AOI', color: '#28a745' }
+    : { id: 'auto-aoi-proportion-histogram', title: 'Fixation Proportion per Automatic AOI', color: '#007bff' };
 
   createAOIHistogram(config.id, config.title, proportions, config.color, type);
 }
@@ -457,7 +440,6 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
   const minValue = Math.min(...data, 0);
   const range = maxValue - minValue || 1;
   
-  // Dessiner les axes
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -466,7 +448,6 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
   ctx.lineTo(width - padding, height - padding);
   ctx.stroke();
   
-  // Graduations axe Y
   ctx.fillStyle = '#333';
   ctx.font = '10px Arial';
   ctx.textAlign = 'right';
@@ -475,7 +456,6 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
     const value = minValue + (range * i / numYTicks);
     const y = height - padding - (i / numYTicks) * chartHeight;
     
-    // Ligne de grille
     ctx.strokeStyle = '#ddd';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -483,12 +463,10 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
     ctx.lineTo(width - padding, y);
     ctx.stroke();
     
-    // Valeur
     ctx.fillStyle = '#333';
     ctx.fillText(value.toFixed(0), padding - 5, y + 3);
   }
   
-  // Redessiner l'axe Y par-dessus les lignes de grille
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -496,7 +474,6 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
   ctx.lineTo(padding, height - padding);
   ctx.stroke();
   
-  // Dessiner la ligne
   ctx.beginPath();
   ctx.strokeStyle = color;
   ctx.lineWidth = 2;
@@ -513,7 +490,6 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
   });
   ctx.stroke();
   
-  // Dessiner les points
   ctx.fillStyle = color;
   data.forEach((value, i) => {
     const x = padding + (i / (data.length - 1 || 1)) * chartWidth;
@@ -523,23 +499,19 @@ function drawLineChart(canvasId: string, data: number[], yLabel: string, color: 
     ctx.fill();
   });
   
-  // Étiquettes
   ctx.fillStyle = '#333';
   ctx.font = '10px Arial';
   ctx.textAlign = 'center';
   
-  // Axe X - afficher quelques indices
   const step = Math.max(1, Math.floor(data.length / 10));
   for (let i = 0; i < data.length; i += step) {
     const x = padding + (i / (data.length - 1 || 1)) * chartWidth;
     ctx.fillText((i + 1).toString(), x, height - padding + 15);
   }
   
-  // Étiquette axe X
   ctx.font = '12px Arial';
-  ctx.fillText('Numéro de fixation', width / 2, height - 10);
+  ctx.fillText('Fixation Number', width / 2, height - 10);
   
-  // Étiquette axe Y
   ctx.save();
   ctx.translate(10, height / 2);
   ctx.rotate(-Math.PI / 2);
@@ -578,7 +550,6 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   const maxValue = Math.max(...values, 1);
   const barWidth = chartWidth / values.length;
   
-  // Axes
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -587,7 +558,6 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   ctx.lineTo(width - padding, height - padding);
   ctx.stroke();
   
-  // Graduations axe Y
   ctx.fillStyle = '#333';
   ctx.font = '10px Arial';
   ctx.textAlign = 'right';
@@ -597,7 +567,6 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
     const value = (maxValue * i / numYTicks);
     const y = height - padding - (i / numYTicks) * chartHeight;
     
-    // Ligne de grille
     ctx.strokeStyle = '#ddd';
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -605,12 +574,10 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
     ctx.lineTo(width - padding, y);
     ctx.stroke();
     
-    // Valeur
     ctx.fillStyle = '#333';
     ctx.fillText(value.toFixed(yFormat), padding - 5, y + 3);
   }
   
-  // Redessiner l'axe Y
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -618,7 +585,6 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   ctx.lineTo(padding, height - padding);
   ctx.stroke();
   
-  // Dessiner les barres
   values.forEach((value, i) => {
     const barHeight = (value / maxValue) * chartHeight;
     const x = padding + i * barWidth;
@@ -629,18 +595,15 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
     ctx.fillRect(x + barMargin, y, barWidth - barMargin * 2, barHeight);
     
     if (options.mode === 'object') {
-      // Valeur au-dessus
       ctx.fillStyle = '#333';
       ctx.font = '12px Arial';
       ctx.textAlign = 'center';
       ctx.fillText(value.toFixed(0), x + barWidth / 2, y - 5);
       
-      // Label
       ctx.fillText(labels[i], x + barWidth / 2, height - padding + 15);
     }
   });
   
-  // Redessiner l'axe X
   ctx.strokeStyle = '#333';
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -648,25 +611,21 @@ function drawBarChart(canvasId: string, data: any, yLabel: string, color: string
   ctx.lineTo(width - padding, height - padding);
   ctx.stroke();
   
-  // Étiquettes spécifiques au mode array
   if (options.mode === 'array') {
     ctx.fillStyle = '#333';
     ctx.font = '10px Arial';
     ctx.textAlign = 'center';
     
-    // Axe X - afficher quelques indices
     const step = Math.max(1, Math.floor(values.length / 10));
     for (let i = 0; i < values.length; i += step) {
       const x = padding + (i + 0.5) * barWidth;
       ctx.fillText((i + 1).toString(), x, height - padding + 15);
     }
     
-    // Étiquette axe X
     ctx.font = '12px Arial';
-    ctx.fillText('Numéro de fixation', width / 2, height - 10);
+    ctx.fillText('Fixation Number', width / 2, height - 10);
   }
   
-  // Étiquette axe Y
   ctx.fillStyle = '#333';
   ctx.font = '12px Arial';
   ctx.textAlign = 'center';
@@ -688,11 +647,9 @@ async function main() {
   const imageSelect = document.getElementById("image-select") as HTMLSelectElement;
   const algorithmSelect = document.getElementById("algorithm-select") as HTMLSelectElement;
 
-  // Initialiser le panneau de contrôle avec le callback d'export
   const controlPanel = new ControlPanel('control-panel-container', { onExport: handleExport });
   controlPanelInstance = controlPanel;
 
-  // Bouton toggle pour afficher/cacher le panneau
   const toggleButton = document.getElementById('toggle-panel');
   if (toggleButton) {
     toggleButton.addEventListener('click', () => {
@@ -700,7 +657,6 @@ async function main() {
     });
   }
 
-  // S'abonner aux changements de paramètres
   const paramsManager = ParametersManager.getInstance();
   paramsManager.subscribe(async () => {
     const imageId = imageSelect.value;
@@ -721,7 +677,6 @@ async function main() {
     await processImage(imageId);
   });
 
-  // Initialisation
   const initialAlgorithm = algorithmSelect.value as 'IDT' | 'IVT' | 'HMM';
   controlPanel.updateForAlgorithm(initialAlgorithm);
 

@@ -1,45 +1,45 @@
-# Fichiers de test pour la visualisation Eye-Tracking
+# Test Files for Eye-Tracking Visualization
 
-Ce dossier contient des fichiers CSV de test pour valider les fonctions du programme.
+This folder contains CSV test files to validate the program's functions.
 
-## Fichiers disponibles
+## Available Files
 
 ### test_simple_exact.csv
-Données de test simples avec des positions exactes pour valider les algorithmes de base.
+Simple test data with exact positions to validate base algorithms.
 - Format: time, x, y
-- Contient des fixations statiques à des positions précises
+- Contains static fixations at precise positions
 
 ### test_all_metrics.csv
-Données de test complètes pour valider toutes les métriques calculées.
-- Test des saccades
-- Test des statistiques de fixation
-- Test des métriques de scanpath
-- Test de la distribution spatiale
+Comprehensive test data to validate all computed metrics.
+- Saccade tests
+- Fixation statistics tests
+- Scanpath metrics tests
+- Spatial distribution tests
 
 ### test_aoi_metrics.csv
-Données spécifiques pour tester les métriques AOI (Areas of Interest).
+Specific data for testing AOI (Areas of Interest) metrics.
 - Time to First Fixation (TTFF)
-- Temps de fixation par AOI
-- Nombre de fixations par AOI
+- Fixation time per AOI
+- Fixation count per AOI
 
 ### test_edge_cases.csv
-Cas limites pour tester la robustesse du programme.
-- Fixations très courtes
-- Saccades rapides
-- Positions aux limites
+Edge cases for testing program robustness.
+- Very short fixations
+- Fast saccades
+- Boundary positions
 
 ### test_aoi_definitions.json
-Définitions des zones d'intérêt (AOI) pour les tests.
-- TOP_LEFT: Zone en haut à gauche (50,50 - 250,250)
-- TOP_RIGHT: Zone en haut à droite (350,50 - 550,250)
-- BOTTOM: Zone en bas (150,350 - 450,550)
+Area of interest (AOI) definitions for tests.
+- TOP_LEFT: Upper-left zone (50,50 - 250,250)
+- TOP_RIGHT: Upper-right zone (350,50 - 550,250)
+- BOTTOM: Bottom zone (150,350 - 450,550)
 
-## Utilisation
+## Usage
 
-Ces fichiers sont automatiquement intégrés dans l'interface graphique via le menu déroulant "Sélectionner une image" sous la section "Tests".
+These files are automatically integrated into the graphical interface via the "Select Image" dropdown under the "Tests" section.
 
-Les fichiers CSV ont été copiés dans le dossier `data/` avec le suffixe `_raw.csv` pour être compatibles avec le système de chargement de données de l'application.
+The CSV files have been copied into the `data/` folder with the `_raw.csv` suffix to be compatible with the application's data loading system.
 
-## Images associées
+## Associated Images
 
-Des images de test ont été générées dans le dossier `images/` avec les zones AOI visualisées en couleur pour faciliter la compréhension lors de l'analyse.
+Test images have been generated in the `images/` folder with AOI zones visualized in color to aid understanding during analysis.

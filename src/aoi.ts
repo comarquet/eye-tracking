@@ -88,7 +88,7 @@ export function renamePredefinedAOIs(aois: PolygonAOI[]): PolygonAOI[] {
 }
 
 // ============================================================================
-// ALGORITHME DBSCAN POUR DÉTECTION AUTOMATIQUE DES AOI
+// DBSCAN ALGORITHM FOR AUTOMATIC AOI DETECTION
 // ============================================================================
 
 type ClusterLabel = number;

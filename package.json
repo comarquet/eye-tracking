@@ -1,18 +1,29 @@
 {
-  "name": "heatmap",
+  "name": "eye-tracking-visualization",
   "version": "1.0.0",
   "type": "module",
   "main": "index.js",
+  "description": "TypeScript library for eye-tracking data analysis and visualization, featuring fixation detection (I-DT, I-VT, HMM), heatmaps, saccade/scanpath metrics, and automatic AOI detection via DBSCAN.",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "build": "tsc",
     "generate-test-csv": "node scripts/generateTestCSV.mjs",
     "test-metrics": "node scripts/testMetrics.mjs"
   },
-  "keywords": [],
+  "keywords": [
+    "eye-tracking",
+    "fixation-detection",
+    "heatmap",
+    "saccade",
+    "scanpath",
+    "aoi",
+    "hmm",
+    "dbscan",
+    "visualization",
+    "gaze"
+  ],
   "author": "",
-  "license": "ISC",
-  "description": "",
+  "license": "MIT",
   "devDependencies": {
     "typescript": "^5.9.3"
   }
